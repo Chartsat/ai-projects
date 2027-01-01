@@ -1,0 +1,8 @@
+dist/
+node_modules/
+__pycache__/
+*.wgt
+# βίντεο και εικόνες των δοκιμών
+mock/clip.webm
+test/out/
+test/shots*/
