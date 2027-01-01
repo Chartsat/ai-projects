@@ -10,7 +10,7 @@ An IPTV player for Samsung TVs (Tizen). You give it an M3U playlist or an Xtream
 
 **It comes with no channels, movies or logins.** It is only the player and shows what your own provider offers. Use it with services that have the right to broadcast their content.
 
-**Status:** runs on a Samsung S90D (2024). Version 1.4 is confirmed on the TV itself with an Xtream login. M3U playlists, languages other than Greek, and what is new in 1.5 have only been tested on a computer, with mock providers and a simulation of Tizen 8 and 9. Other models are untested, so reports are welcome.
+**Status:** runs on a Samsung S90D (2024). Version 1.5 is confirmed on the TV itself with an Xtream login. M3U playlists and languages other than Greek have only been tested on a computer, with mock providers and a simulation of Tizen 8 and 9. Other models are untested, so reports are welcome.
 
 ## What it does
 
