@@ -1,0 +1,8 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+ffmpeg/src/
+ffmpeg/proguard-rules.txt
+signing/
+*.apk
