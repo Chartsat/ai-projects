@@ -1,7 +1,8 @@
-// Xtream Codes (player_api.php). Τρέχει στην υπηρεσία της τηλεόρασης και, αν εκείνη δεν ξεκινήσει,
-// το ίδιο μέσα στη σελίδα: το API αυτό δεν χρειάζεται ειδικές κεφαλίδες.
+// Xtream Codes (player_api.php) και λίστες M3U, με τις ίδιες ακριβώς απαντήσεις. Τρέχει στην υπηρεσία
+// της τηλεόρασης και, αν εκείνη δεν ξεκινήσει, το ίδιο μέσα στη σελίδα.
 import { fold } from './match.js';
 import { Index } from './find.js';
+import { M3u } from './m3u.js';
 const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
 const str = (v) => (v == null || typeof v === 'object' ? '' : String(v)).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const names = (v) => (Array.isArray(v) ? v.map(str).join(', ') : str(v));
@@ -25,8 +26,8 @@ export function unb64(s) {
   } catch (e) { return t; }
 }
 const year = (r) => (String(r.year || r.releaseDate || r.release_date || r.releasedate || '').match(/(19|20)\d\d/) || String(r.name || '').match(/\((19|20)\d\d\)/) || [''])[0].replace(/[()]/g, '');
-function vod(r) { return { id: String(r.stream_id), t: str(r.name || r.title) || 'Χωρίς τίτλο', y: year(r), img: str(r.stream_icon || r.cover), r: num(r.rating) || num(r.rating_5based) * 2, d: str(r.plot), g: str(r.genre), cmd: str(r.container_extension) || 'mp4', cat: String(r.category_id == null ? '' : r.category_id), at: num(r.added) }; }
-function series(r) { return { id: String(r.series_id), t: str(r.name || r.title) || 'Χωρίς τίτλο', y: year(r), img: str(r.cover || r.stream_icon), r: num(r.rating) || num(r.rating_5based) * 2, d: str(r.plot).slice(0, 600), g: str(r.genre), dir: str(r.director), act: str(r.cast).slice(0, 200), cmd: '', cat: String(r.category_id == null ? '' : r.category_id), at: num(r.last_modified || r.added), ser: 1 }; }
+function vod(r) { return { id: String(r.stream_id), t: str(r.name || r.title), y: year(r), img: str(r.stream_icon || r.cover), r: num(r.rating) || num(r.rating_5based) * 2, d: str(r.plot), g: str(r.genre), cmd: str(r.container_extension) || 'mp4', cat: String(r.category_id == null ? '' : r.category_id), at: num(r.added) }; }
+function series(r) { return { id: String(r.series_id), t: str(r.name || r.title), y: year(r), img: str(r.cover || r.stream_icon), r: num(r.rating) || num(r.rating_5based) * 2, d: str(r.plot).slice(0, 600), g: str(r.genre), dir: str(r.director), act: str(r.cast).slice(0, 200), cmd: '', cat: String(r.category_id == null ? '' : r.category_id), at: num(r.last_modified || r.added), ser: 1 }; }
 function program(p) { const s = num(p.start_timestamp); const e = num(p.stop_timestamp); return s ? [s, e || s + 1800, unb64(p.title), unb64(p.description).slice(0, 700), String(p.id || ''), num(p.has_archive) ? 1 : 0] : null; }
 
 // Ολόκληρος ο κατάλογος μένει στη μνήμη όσο είναι ανοιχτή η εφαρμογή, ώστε σελίδες και αναζήτηση να
@@ -34,6 +35,7 @@ function program(p) { const s = num(p.start_timestamp); const e = num(p.stop_tim
 const store = new Map(); const KEEP = 6 * 3600000;
 export function forget() { store.clear(); }
 function whole(b, kind, getJson) {
+  if (b.m3u) return playlist(b, getJson).then((p) => p[kind]);
   const key = b.base + '|' + b.user + '|' + kind; const c = store.get(key);
   if (c && Date.now() - c.at < KEEP && !b.fresh) return c.p;
   const p = getJson(xcUrl(b, kind === 'vod' ? 'get_vod_streams' : 'get_series'), 150000).then((l) => {
@@ -46,6 +48,28 @@ function whole(b, kind, getJson) {
   store.set(key, { at: Date.now(), p }); p.catch(() => { if (store.get(key) && store.get(key).p === p) store.delete(key); });
   return p;
 }
+// Μια λίστα M3U κατεβαίνει ολόκληρη μία φορά. Το getLines δίνει κάθε γραμμή της με τη σειρά.
+function playlist(b, getLines) {
+  const key = b.m3u + '|m3u'; const c = store.get(key); if (c && Date.now() - c.at < KEEP && !b.fresh) return c.p;
+  const p = (async () => {
+    const l = new M3u(b.m3u); await getLines(b.m3u, (s) => l.line(s));
+    if (l.single && !l.live.length && !l.vod.length) { l.ok = true; l.x = { a: {}, t: '', sec: 0 }; l.add(b.m3u); }
+    if (!l.ok || !(l.live.length || l.vod.length || l.series.length)) throw err(l.ok ? 'empty' : 'not-m3u'); return l.end();
+  })();
+  store.clear(); store.set(key, { at: Date.now(), p }); p.catch(() => { if (store.get(key) && store.get(key).p === p) store.delete(key); });
+  return p;
+}
+async function m3u(b, getLines) {
+  const l = await playlist(b, getLines);
+  switch (b.op) {
+    case 'login': return { live: l.live.length, vod: l.vod.length, series: l.series.length, epg: l.epg };
+    case 'cats': return l.cats[b.kind];
+    case 'live': return l.live;
+    case 'series': return { info: {}, seasons: l.seasons(b.id) };
+    case 'short': case 'table': return [];
+    default: return {};
+  }
+}
 const indexes = new WeakMap();
 function indexOf(list) { let x = indexes.get(list); if (!x) { x = new Index(list, (i) => i.t, (i) => i.at); indexes.set(list, x); } return x.build(4000); }
 const sorted = new WeakMap();
@@ -55,7 +79,9 @@ function order(list, sort) {
   return m[sort];
 }
 
+// getJson(url, timeout) για Xtream, getLines(url, κάθεΓραμμή) όταν το b.m3u είναι διεύθυνση λίστας.
 export async function xc(b, getJson) {
+  if (b.m3u && !['list', 'find', 'warm'].includes(b.op)) return m3u(b, getJson);
   switch (b.op) {
     case 'login': {
       const r = await getJson(xcUrl(b), 20000); const u = r && r.user_info; if (!u) throw err('not-xtream');
@@ -63,10 +89,10 @@ export async function xc(b, getJson) {
       const s = r.server_info || {};
       return { status: str(u.status), exp: num(u.exp_date), max: num(u.max_connections), used: num(u.active_cons), formats: arr(u.allowed_output_formats).map(String), zone: str(s.timezone), nowText: str(s.time_now), nowStamp: num(s.timestamp_now), url: str(s.url), port: str(s.port), https: str(s.https_port), proto: str(s.server_protocol) };
     }
-    case 'cats': { const l = await getJson(xcUrl(b, { live: 'get_live_categories', vod: 'get_vod_categories', series: 'get_series_categories' }[b.kind]), 40000); return arr(l).filter((c) => c && c.category_id != null).map((c) => ({ id: String(c.category_id), t: str(c.category_name) || 'Χωρίς όνομα', cen: 0 })); }
+    case 'cats': { const l = await getJson(xcUrl(b, { live: 'get_live_categories', vod: 'get_vod_categories', series: 'get_series_categories' }[b.kind]), 40000); return arr(l).filter((c) => c && c.category_id != null).map((c) => ({ id: String(c.category_id), t: str(c.category_name), cen: 0 })); }
     case 'live': {
       const l = await getJson(xcUrl(b, 'get_live_streams'), 120000); if (!Array.isArray(l)) throw err('reply', 'not a list'); const seen = new Set(); const out = [];
-      l.forEach((c) => { if (!c || c.stream_id == null || seen.has(c.stream_id)) return; seen.add(c.stream_id); out.push({ id: String(c.stream_id), n: str(c.name) || 'Κανάλι ' + c.stream_id, num: num(c.num), cmd: String(c.stream_id), logo: str(c.stream_icon), g: String(c.category_id == null ? '' : c.category_id), a: num(c.tv_archive) ? (num(c.tv_archive_duration) || 1) * 24 : 0, x: str(c.epg_channel_id), cen: num(c.is_adult) ? 1 : 0, hd: 0, tmp: 1 }); });
+      l.forEach((c) => { if (!c || c.stream_id == null || seen.has(c.stream_id)) return; seen.add(c.stream_id); out.push({ id: String(c.stream_id), n: str(c.name) || '#' + c.stream_id, num: num(c.num), cmd: String(c.stream_id), logo: str(c.stream_icon), g: String(c.category_id == null ? '' : c.category_id), a: num(c.tv_archive) ? (num(c.tv_archive_duration) || 1) * 24 : 0, x: str(c.epg_channel_id), cen: num(c.is_adult) ? 1 : 0, hd: 0, tmp: 1 }); });
       return out;
     }
     case 'list': {

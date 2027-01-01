@@ -1,11 +1,12 @@
 // Ό,τι βλέπει ο χρήστης: κανάλια, κατηγορίες, αφαιρέσεις, αγαπημένα, συνέχεια προβολής.
+import { lang, tx } from './i18n.js';
 import { Bus, fold, now } from './util.js';
 import { S, get, put, settings } from './store.js';
 import { normName } from './shared/match.js';
 import { label, bare } from './shared/label.js';
 
 export const bus = new Bus();
-export const lib = { portal: null, genres: [], channels: [], byId: new Map(), cats: { vod: null, series: null }, seriesFromVod: false };
+export const lib = { source: null, genres: [], channels: [], byId: new Map(), cats: { vod: null, series: null } };
 const ADULT = /(^|[^a-z])(xxx|adult|adults|porn|18\+|\+18|ενηλικ)/;
 export const isAdult = (c) => !!c.cen || ADULT.test(fold(c.t));
 
@@ -38,8 +39,9 @@ export function setChannels(genres, channels) {
 /* ---------- σειρά εμφάνισης ---------- */
 // order[type][ομάδα] = { m: τρόπος, ids }. Ομάδα: 'cats', '*' (όλα τα κανάλια) ή id κατηγορίας.
 const ords = () => S.get('order', {});
-const GREEK = /(^|[^a-z])(gr|gre|el|greek|greece|hellas)([^a-z]|$)|ελλ/;
-const az = new Intl.Collator('el', { numeric: true, sensitivity: 'base' });
+// Πώς γράφουν οι πάροχοι τις κατηγορίες κάθε γλώσσας, για την ταξινόμηση «η γλώσσα μου πρώτα».
+const MINE = { el: /(^|[^a-z])(gr|gre|el|greek|greece|hellas)([^a-z]|$)|ελλ/, en: /(^|[^a-z])(uk|us|usa|en|eng|english|ca|au|ie)([^a-z]|$)/, de: /(^|[^a-z])(de|ger|german|germany|deutsch\w*|at|ch)([^a-z]|$)/, es: /(^|[^a-z])(es|esp|spa|spain|spanish|espan\w*|lat|latino|mx|ar)([^a-z]|$)/, fr: /(^|[^a-z])(fr|fre|fra|france|french|francais\w*|be|qc)([^a-z]|$)/, it: /(^|[^a-z])(it|ita|italy|italian\w*|italia)([^a-z]|$)/, pt: /(^|[^a-z])(pt|por|portugal|portugu\w*|br|bra|brasil|brazil)([^a-z]|$)/, tr: /(^|[^a-z])(tr|tur|turk\w*|turkey)([^a-z]|$)/ };
+let coll = null; let collFor = ''; const az = { compare: (a, b) => { if (collFor !== lang) { coll = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' }); collFor = lang; } return coll.compare(a, b); } };
 export const order = {
   get: (type, group) => (ords()[type] || {})[group] || { m: 'prov' },
   any: (type) => Object.keys(ords()[type] || {}).length > 0,
@@ -55,7 +57,7 @@ function arrange(type, group, list) {
   const o = order.get(type, group); const name = (x) => bare(x.n || x.t); if (o.m === 'prov') return list; const l = list.slice();
   if (o.m === 'manual') { const pos = new Map((o.ids || []).map((id, i) => [id, i])); const end = pos.size; return l.map((x, i) => [pos.has(x.id) ? pos.get(x.id) : end + i, x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); }
   if (o.m === 'name') return l.sort((a, b) => az.compare(name(a), name(b))); if (o.m === 'res') { const r = new Map(l.map((x) => [x, label(x.n || x.t).r])); return l.sort((a, b) => r.get(b) - r.get(a) || az.compare(name(a), name(b))); }
-  if (o.m === 'seen') { const n = S.get('seen', {}); return l.sort((a, b) => (n[b.id] || 0) - (n[a.id] || 0)); } if (o.m === 'greek') { const g = new Map(l.map((x) => [x, GREEK.test(fold(x.t)) ? 0 : 1])); return l.sort((a, b) => g.get(a) - g.get(b)); } return l;
+  if (o.m === 'seen') { const n = S.get('seen', {}); return l.sort((a, b) => (n[b.id] || 0) - (n[a.id] || 0)); } if (o.m === 'greek') { const g = new Map(l.map((x) => [x, (MINE[lang] || MINE.en).test(fold(x.t)) ? 0 : 1])); return l.sort((a, b) => g.get(a) - g.get(b)); } return l;
 }
 export const arranged = { cats: (type) => arrange(type, 'cats', type === 'itv' ? lib.genres : lib.cats[type] || []), items: (group) => (group === '*' ? everything() : arrange('itv', group, lib.channels.filter((c) => c.g === group))) };
 // «Όλα τα κανάλια»: αν δεν έχει δική του σειρά, ακολουθεί τις κατηγορίες και τα κανάλια όπως τα έβαλες εσύ.
@@ -82,10 +84,10 @@ export function visibleChannels(genre) {
 }
 const keys = new WeakMap();
 export function nameKey(c) { let k = keys.get(c); if (!k) { k = [fold(c.n), normName(c.n)]; keys.set(c, k); } return k; }
-export function genreTitle(id) { if (id === '*') return 'Όλα τα κανάλια'; if (id === 'fav') return 'Αγαπημένα'; const g = lib.genres.find((x) => x.id === id); return g ? g.t : ''; }
+export function genreTitle(id) { if (id === '*') return tx('All channels'); if (id === 'fav') return tx('Favorites'); const g = lib.genres.find((x) => x.id === id); return g ? g.t : ''; }
 export function liveMenu() {
-  const out = []; if (favs.ids('itv').length) out.push({ id: 'fav', t: 'Αγαπημένα' });
-  out.push({ id: '*', t: 'Όλα τα κανάλια' });
+  const out = []; if (favs.ids('itv').length) out.push({ id: 'fav', t: tx('Favorites') });
+  out.push({ id: '*', t: tx('All channels') });
   visibleGenres().forEach((g) => { if (visibleChannels(g.id).length) out.push(g); });
   return out.map((g) => ({ ...g, n: visibleChannels(g.id).length }));
 }
@@ -94,50 +96,24 @@ export function chNum(c) { if (!settings.renum) return c.num; if (!cache.pos || 
 export function byNumber(n) { return (settings.renum ? visibleChannels('*')[n - 1] : visibleChannels('*').find((c) => c.num === n)) || null; }
 
 /* ---------- ταινίες και σειρές ---------- */
-const SER = /(series|serie|serien|σειρ|sezon|season)/;
-export async function loadCats(type) {
-  if (lib.cats[type]) return lib.cats[type];
-  let list = [];
-  try { list = await lib.portal.cats(type); } catch (e) { if (type === 'vod') throw e; }
-  if (type === 'series' && !list.length) {
-    // Τα παλιότερα Ministra βάζουν τις σειρές μέσα στις ταινίες.
-    lib.seriesFromVod = true;
-    list = (await loadCats('vod')).filter((c) => SER.test(fold(c.t)));
-  }
-  lib.cats[type] = list; return list;
-}
-export const apiType = (type) => (type === 'series' && lib.seriesFromVod ? 'vod' : type);
+export async function loadCats(type) { if (!lib.cats[type]) lib.cats[type] = await lib.source.cats(type); return lib.cats[type]; }
 export function visibleCats(type) { return arrange(type, 'cats', lib.cats[type] || []).filter((c) => !hidden.cat(type, c.id) && (settings.adult || !isAdult(c))); }
 export function shown(type, it) { return !hidden.item(type, it.id) && !(it.cat && hidden.cat(type, it.cat)) && (settings.adult || !(lib.cats[type] || []).some((c) => c.id === it.cat && isAdult(c))); }
 
 // Μια λίστα που φορτώνει σελίδες όσο προχωράς, χωρίς όσα έχεις αφαιρέσει.
 export class Catalog {
-  constructor(type, opt, { all = false } = {}) { this.type = type; this.opt = opt; this.raw = []; this.items = []; this.page = 0; this.total = null; this.busy = null; this.done = false; this.error = null; this.all = all; this.seen = new Set(); this.queue = null; this.q = 0; }
+  constructor(type, opt, { all = false } = {}) { this.type = type; this.opt = opt; this.raw = []; this.items = []; this.page = 0; this.total = null; this.busy = null; this.done = false; this.error = null; this.all = all; this.seen = new Set(); }
   filter() { this.items = this.all ? this.raw : this.raw.filter((i) => shown(this.type, i)); return this.items; }
-  take(r, cat) {
-    let fresh = 0;
-    r.items.forEach((i) => { if (this.seen.has(i.id)) return; this.seen.add(i.id); if (!i.cat && cat !== '*') i.cat = cat; if (this.type === 'series') { i.type = lib.seriesFromVod ? 'vod' : 'series'; i.ser = 1; } this.raw.push(i); fresh++; });
-    return fresh;
-  }
   more(want = 1) {
     if (this.done) return Promise.resolve(this.items);
     if (this.busy) return this.busy;
     this.busy = (async () => {
-      const from = this.items.length; let guard = 0; this.error = null;
+      const from = this.items.length; let guard = 0; this.error = null; const only = this.all || this.opt.cat !== '*' ? undefined : visibleCats(this.type).map((c) => c.id);
       try {
         while (!this.done && this.items.length - from < want && guard++ < 12) {
-          const cat = this.queue ? this.queue[this.q] : this.opt.cat;
-          const many = this.page === 0 ? 1 : 3; const ps = [];
-          for (let i = 1; i <= many; i++) ps.push(lib.portal.list(apiType(this.type), { ...this.opt, cat, p: this.page + i, only: this.all || cat !== '*' ? undefined : visibleCats(this.type).map((c) => c.id) }));
-          const rs = await Promise.all(ps); this.page += many;
-          // Αν το portal δεν λέει σε ποια κατηγορία ανήκει κάθε τίτλος, το «Όλες» χτίζεται από όσες κατηγορίες έχεις κρατήσει.
-          if (!this.all && !this.queue && cat === '*' && !this.opt.search && this.page === 1 && rs[0].items.length && !rs[0].items[0].cat && visibleCats(this.type).length < (lib.cats[this.type] || []).length) {
-            this.queue = visibleCats(this.type).map((c) => c.id); this.q = 0; this.page = 0; this.total = null; if (!this.queue.length) this.done = true; continue;
-          }
-          let fresh = 0; let size = 0; rs.forEach((r) => { size = r.total || size; fresh += this.take(r, cat); });
-          const per = rs[0].per || 14; const end = !fresh || this.page * per >= size;
-          if (this.queue) { if (end) { this.q++; this.page = 0; if (this.q >= this.queue.length) this.done = true; } } else { this.total = size; if (end) this.done = true; }
-          this.filter();
+          const r = await lib.source.list(this.type, { ...this.opt, p: this.page + 1, only }); this.page++; this.total = r.total; let fresh = 0;
+          r.items.forEach((i) => { if (!this.seen.has(i.id)) { this.seen.add(i.id); this.raw.push(i); fresh++; } });
+          if (!fresh || this.page * r.per >= r.total) this.done = true; this.filter();
         }
       } catch (e) { this.error = e; }
       this.busy = null; return this.items;

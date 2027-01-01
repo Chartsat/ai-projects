@@ -1,35 +1,40 @@
 # Kyma TV
 
-Εφαρμογή IPTV για τηλεοράσεις Samsung με Tizen, στα ελληνικά. Τη συνδέεις με τη συνδρομή που έχεις ήδη και βλέπεις κανάλια, πρόγραμμα, ταινίες και σειρές.
+An IPTV player for Samsung TVs (Tizen). You give it an M3U playlist or an Xtream login, and it gives you channels, a proper TV guide, movies and series in an interface made for the remote.
 
-> **Φτιαγμένο με AI.** Τον κώδικα, τον σχεδιασμό και τις δοκιμές τα έγραψε το Claude της Anthropic, με ιδέες και οδηγίες του [Chartsat](https://github.com/Chartsat).
+[Ελληνικά](README.el.md)
 
-![Οθόνες της εφαρμογής με επινοημένα κανάλια και τίτλους](docs/othones.png)
+> **Made with AI.** The code, design and tests were written by Claude (Anthropic), with ideas and direction from [Chartsat](https://github.com/Chartsat).
 
-**Δεν περιέχει κανάλια, ταινίες ή στοιχεία σύνδεσης.** Είναι μόνο ο player: δείχνει ό,τι δίνει ο πάροχος που θα βάλεις εσύ. Χρησιμοποίησέ την με υπηρεσίες που έχουν δικαίωμα να μεταδίδουν το περιεχόμενό τους.
+![Home, TV guide, movies and the Organize screen, with invented channels and titles](docs/screens.png)
 
-**Κατάσταση:** έχει δοκιμαστεί με εικονικούς παρόχους και προσομοίωση Tizen 8 και 9. Δεν έχει επιβεβαιωθεί ακόμη σε πραγματική τηλεόραση.
+**It comes with no channels, movies or logins.** It is only the player and shows what your own provider offers. Use it with services that have the right to broadcast their content.
 
-## Τι κάνει
+**Status:** runs on a Samsung S90D (2024). Version 1.2 is confirmed on the TV itself. M3U playlists and the translations are new in 1.4 and have only been tested on a computer, with mock providers and a simulation of Tizen 8 and 9. Other models are untested, so reports are welcome.
 
-- **Σύνδεση** με Host, Username και Password (Xtream Codes) ή με Stalker portal και διεύθυνση MAC
-- **Πρόγραμμα (EPG)** σε πλέγμα, με replay όπου το δίνει ο πάροχος, υπενθυμίσεις, διόρθωση ώρας και προαιρετική πηγή XMLTV
-- **Τακτοποίηση:** ενεργά και απενεργοποιημένα σε χωριστές καρτέλες, χειροκίνητη ή αυτόματη σειρά, φίλτρο
-- **Αναζήτηση** όσο πληκτρολογείς, με greeklish, χωρίς τόνους και με μικρά λάθη
-- **Player:** ο AVPlay της Samsung, με αυτόματη επανασύνδεση και συνέχεια από το ίδιο σημείο
-- **Επιλογή ανάλυσης, γλώσσας ήχου και υπότιτλων**, όπου υπάρχουν
+## What it does
 
-Τα στοιχεία σύνδεσης μένουν στην τηλεόραση και στέλνονται μόνο στον πάροχό σου.
+- **Connects** with an M3U playlist (plus your own XMLTV guide, if you have one) or with an Xtream host, username and password
+- **Organize:** hide whole categories or single channels, keep only the categories that contain the words you type, and put the rest in your own order
+- **TV guide** in a grid, with replay where the provider offers it, reminders and time correction
+- **Search** as you type across channels, programs, movies and series. It forgives typos and understands Greek typed in Latin letters
+- **Plays** through Samsung's own AVPlay player, reconnects by itself, and continues from where you stopped
+- **Lets you choose** resolution, audio language and subtitles when the stream offers them
+- **Speaks** English, Greek, German, Spanish, French, Italian, Portuguese and Turkish, and follows the TV's language
 
-## Εγκατάσταση στην τηλεόραση
+There are no ads, accounts or tracking. Your login stays on the TV and is sent only to your provider.
 
-1. Φτιάξε το `KymaTV.wgt`, όπως παρακάτω.
-2. Στην τηλεόραση άνοιξε τις Εφαρμογές, πληκτρολόγησε 12345, ενεργοποίησε το Developer Mode και γράψε την IP του υπολογιστή ή του κινητού σου.
-3. Στο [Apps2Samsung](https://apps2samsung.com) βρες την τηλεόραση, διάλεξε «Custom WGT/TPK» και δώσε το αρχείο. Το Apps2Samsung το υπογράφει με το δικό σου πιστοποιητικό Samsung.
+## Install on the TV
 
-## Φτιάξε το μόνος σου
+1. Download `KymaTV.wgt` from [Releases](https://github.com/Chartsat/ai-projects/releases), or build it as shown below.
+2. On the TV open Apps, type 12345 on the remote, turn on Developer Mode and enter the IP address of your computer or phone. Restart the TV.
+3. In [Apps2Samsung](https://apps2samsung.com) find the TV, choose "Custom WGT/TPK" and give it the file. Apps2Samsung signs it with your own Samsung certificate.
 
-Χρειάζονται Node και το εργαλείο `zip`:
+A new version installs over the old one and keeps your settings.
+
+## Build it yourself
+
+You need Node and the `zip` tool:
 
 ```sh
 npm ci
@@ -37,41 +42,48 @@ npm test
 npm run package
 ```
 
-Το αρχείο βγαίνει στο `dist/KymaTV.wgt`. Με `npm run preview` βγαίνει και το `dist/preview.html`, ένα δείγμα με επινοημένα κανάλια που ανοίγει σε οποιονδήποτε browser.
+The result is `dist/KymaTV.wgt`. `npm run preview` also makes `dist/preview.html`, a sample with invented channels that opens in any browser.
 
-### Όλες οι δοκιμές
+### Translations
 
-Χρειάζονται επιπλέον Google Chrome, Python 3 με Playwright και ένα βίντεο δύο λεπτών:
+The messages are in `lang/`, one file per language. The key is the English text. To add a language, copy a file, translate the values and add the language to `LANGS` in `src/i18n.js`. `npm test` tells you if anything is missing. The translations were written by AI, so corrections from native speakers are welcome.
+
+### All the tests
+
+These also need Google Chrome, Python 3 with Playwright, and a two-minute video:
 
 ```sh
 pip install playwright
 ffmpeg -f lavfi -i "testsrc2=s=1280x720:r=25:d=120" -f lavfi -i "sine=f=220:d=120" -c:v libvpx -b:v 400k -c:a libvorbis mock/clip.webm
-python3 test/xtream.py
+python3 test/m3u.py
 ```
 
-| Αρχείο | Τι ελέγχει |
+| File | What it checks |
 |---|---|
-| `test/xtream.py`, `test/flow.py` | Όλες οι ροές με εικονικό Xtream και Stalker |
-| `test/tidy.py`, `test/choice.py` | Τακτοποίηση, αναλύσεις, αναζήτηση |
-| `test/player.py`, `test/tizen.py` | Κοψίματα, πάγωμα, γλώσσες και εκκίνηση σε προσομοίωση Tizen |
-| `test/perf.py`, `test/big.py` | Ομαλότητα σε αργό επεξεργαστή και με 15.000 κανάλια |
-| `test/monkey.py 1 6` | Τυχαία πατήματα σε όλες τις οθόνες |
+| `test/m3u.py`, `test/xtream.py`, `test/flow.py` | Both ways to connect and everyday use, with a mock provider |
+| `test/tidy.py`, `test/choice.py` | Organize, resolutions, search |
+| `test/langs.py`, `test/switch.py` | Every screen in every language, switching language, upgrading from 1.2 |
+| `test/player.py`, `test/tizen.py` | Drops, freezes, audio tracks and start-up in a Tizen simulation |
+| `test/perf.py`, `test/big.py` | Smoothness on a slow processor and with 15,000 channels |
+| `test/monkey.py 1 6` | Random key presses on every screen |
 
-## Πού είναι τι
+## Where things are
 
-| Φάκελος | Περιεχόμενο |
+| Folder | Contents |
 |---|---|
-| `src/xtream.js`, `src/stalker.js` | Οι δύο τρόποι σύνδεσης |
-| `src/epg.js` | Πρόγραμμα και υπενθυμίσεις |
-| `src/library.js` | Κανάλια, κατηγορίες, σειρά εμφάνισης, αγαπημένα |
-| `src/play.js`, `src/player.js` | Αναπαραγωγή |
-| `src/shared/find.js` | Ευρετήριο αναζήτησης |
-| `src/screens/` | Οι οθόνες |
-| `service/` | Υπηρεσία μέσα στην τηλεόραση, για όσα δεν επιτρέπονται σε μια σελίδα. Απαντά μόνο στην ίδια την τηλεόραση |
-| `mock/` | Εικονικοί πάροχοι για τις δοκιμές |
+| `src/xtream.js`, `src/playlist.js` | The two ways to connect |
+| `src/shared/` | Playlist reader, search index, name matching |
+| `src/epg.js` | TV guide and reminders |
+| `src/library.js` | Channels, categories, order, favorites |
+| `src/play.js`, `src/player.js` | Playback |
+| `src/screens/` | The screens |
+| `service/` | A small service inside the TV that downloads and reads large lists. It answers only the TV itself |
+| `mock/` | The mock provider for the tests |
 
-## Άδειες τρίτων και πηγές
+Comments in the code are in Greek.
 
-Γράμματα [Commissioner](https://github.com/kosbarts/Commissioner), με άδεια στο `app/fonts/LICENSE-Commissioner.txt`. Για το πώς απαντούν τα Stalker portal και πώς ξεκινά μια υπηρεσία στο Tizen 9 βοήθησαν οι οδηγίες των [IPTVnator](https://github.com/4gray/iptvnator) και [TV-Store](https://github.com/Apps2Samsung/TV-Store).
+## Third parties
 
-Δεν συνδέεται με τη Samsung ή με οποιονδήποτε πάροχο.
+The [Commissioner](https://github.com/kosbarts/Commissioner) typeface, with its license in `app/fonts/LICENSE-Commissioner.txt`. The documentation of [TV-Store](https://github.com/Apps2Samsung/TV-Store) helped with starting a service on Tizen 9.
+
+Not affiliated with Samsung or any provider.

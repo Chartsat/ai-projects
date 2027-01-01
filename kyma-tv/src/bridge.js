@@ -1,6 +1,6 @@
 // Εντοπίζει και ξεκινά την υπηρεσία της εφαρμογής μέσα στην τηλεόραση.
 import { isTizen, sleep } from './util.js';
-const PORT = 18477; const PROTO = 1;
+const PORT = 18477; const PROTO = 2;
 export const info = { base: null, node: null, started: false, error: null, tizen: null, model: null, firmware: null, ip: null };
 let starting = null;
 
@@ -62,7 +62,7 @@ export function ensureService(force) {
       while (!hit && Date.now() - t0 < 30000) { hit = await ping(); if (!hit) { await sleep(400); if (++n === 24) await launch(); } }
     }
     info.base = hit ? hit.b : null; info.node = hit ? hit.p.node : null; info.started = !!hit;
-    if (hit) info.error = null; else if (!info.error) info.error = 'Η υπηρεσία δεν απάντησε';
+    if (hit) info.error = null; else if (!info.error) info.error = 'no reply';
     return !!hit;
   })();
   starting.then(() => { starting = null; }, () => { starting = null; });
