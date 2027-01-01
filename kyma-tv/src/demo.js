@@ -1,6 +1,6 @@
-// Εικονικό portal: τα ίδια σχήματα απαντήσεων με ένα πραγματικό, για τη δοκιμή της εφαρμογής.
-import { slimChannels, slimEpg } from './shared/slim.js';
-import { Index } from './shared/find.js';
+// Δείγμα με επινοημένα κανάλια, ταινίες και σειρές. Απαντά όπως ένας διακομιστής Xtream, οπότε η
+// εφαρμογή τρέχει τον ίδιο ακριβώς κώδικα με μια κανονική σύνδεση.
+import { xc } from './shared/xc.js';
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const svg = (w, h, body) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${body}</svg>`);
 const PAL = [['#0B2A3C', '#E8A33D', '#F4E3C1'], ['#2B0F2E', '#F05D5E', '#F9D9C2'], ['#102A1E', '#8FC93A', '#F2F5DE'], ['#1A1B41', '#6290C8', '#F1F7ED'], ['#3A1410', '#E4572E', '#FFE0B5'], ['#08262B', '#2EC4B6', '#E0FBFC'], ['#261C15', '#C9A227', '#F5EFE0'], ['#1F1135', '#B388EB', '#F7E1FF']];
@@ -34,16 +34,17 @@ const DESC = ['Μια παρέα φίλων ξαναβρίσκεται μετά 
 let CH = null;
 function channels() {
   if (CH) return CH; CH = []; let id = 100; let n = 1;
-  GENRES.forEach(([g]) => NAMES[g].forEach((t, i) => { const gr = GENRES.find((x) => x[0] === g)[1].slice(0, 2); CH.push({ id: String(id), name: (+g < 8 ? '' : gr + ': ') + t + (i % 3 === 0 && g !== '99' ? ' HD' : ''), short: t, number: String(n++), cmd: 'ffrt http://localhost/ch/' + id + '_', logo: id % 9 === 4 ? '' : chLogo(t.replace(/ (FHD|SD)$/, ''), id), tv_genre_id: g, censored: g === '99' ? 1 : 0, use_http_tmp_link: 1, use_load_balancing: 0, enable_tv_archive: ['1', '2', '4'].includes(g) ? 1 : 0, tv_archive_duration: 72, xmltv_id: g === '7' ? '' : 'ch' + id, hd: i % 3 === 0 ? 1 : 0 }); id++; }));
+  GENRES.forEach(([g]) => NAMES[g].forEach((t, i) => { const gr = GENRES.find((x) => x[0] === g)[1].slice(0, 2); CH.push({ id: String(id), g, short: t, num: n, name: (+g < 8 ? '' : gr + ': ') + t + (i % 3 === 0 && g !== '99' ? ' HD' : ''), logo: id % 9 === 4 ? '' : chLogo(t.replace(/ (FHD|SD)$/, ''), id), cen: g === '99' ? 1 : 0, arch: ['1', '2', '4'].includes(g) ? 1 : 0, x: g === '7' ? '' : 'ch' + id }); n++; id++; }));
   return CH;
 }
+// Το πρόγραμμα ενός καναλιού ως [αρχή, τέλος, τίτλος, περιγραφή, id, υπάρχει στο αρχείο].
 function schedule(c, from, to) {
-  const out = []; const day0 = Math.floor((from - 86400) / 86400) * 86400;
+  const out = []; const day0 = Math.floor((from - 86400) / 86400) * 86400; const t0 = Date.now() / 1000;
   for (let d = day0; d < to; d += 86400) {
-    const r = rng(Number(c.id) * 97 + d / 86400); let t = d; const shows = SHOWS[c.tv_genre_id]; let k = Math.floor(r() * shows.length);
+    const r = rng(Number(c.id) * 97 + d / 86400); let t = d; const shows = SHOWS[c.g]; let k = Math.floor(r() * shows.length);
     while (t < d + 86400) {
       const len = [25, 30, 45, 60, 60, 90, 120][Math.floor(r() * 7)] * 60; const e = Math.min(d + 86400, t + len);
-      if (e > from && t < to) out.push({ id: c.id + '' + t, real_id: c.id + '_' + t, ch_id: c.id, name: shows[k % shows.length], descr: DESC[(k + Number(c.id)) % DESC.length], start_timestamp: t, stop_timestamp: e, mark_archive: c.enable_tv_archive && e < Date.now() / 1000 && t > Date.now() / 1000 - 72 * 3600 ? 1 : 0 });
+      if (e > from && t < to) out.push([t, e, shows[k % shows.length], DESC[(k + Number(c.id)) % DESC.length], c.id + '' + t, c.arch && e < t0 && t > t0 - 72 * 3600 ? 1 : 0]);
       t = e; k += 1 + Math.floor(r() * 3);
     }
   }
@@ -54,47 +55,40 @@ const VT = ['Το τελευταίο φεριμπότ', 'Αλάτι', 'Νύχτ�
 const ST = ['Η γειτονιά', 'Σπίτι στη θάλασσα', 'Δύο δρόμοι', 'Τμήμα Λιμανιού', 'Οι Καλλέργηδες', 'Μακρινή ακτή', 'Ο κύκλος', 'Βόρειο πέρασμα', 'Το εργαστήριο', 'Εννέα ζωές', 'Μετέωρα', 'Η κληρονόμος'];
 const SCAT = [['20', 'Ελληνικές σειρές'], ['21', 'Αστυνομικά'], ['22', 'Δράμα'], ['23', 'Κωμωδία']];
 let V = null; let SE = null;
-function vods() { if (V) return V; V = []; const r = rng(5); for (let i = 0; i < 168; i++) { const t = i === 30 ? 'Το τελευταίο φεριμπότ 4K' : i === 61 ? 'Το τελευταίο φεριμπότ 720p' : VT[i % VT.length] + (i >= VT.length ? ' ' + (1 + Math.floor(i / VT.length)) : ''); V.push({ id: String(5000 + i), name: t, o_name: t, description: DESC[i % 4] + ' ' + DESC[(i + 2) % 4], director: 'Μ. Αλεξίου', actors: 'Ε. Παππά, Ν. Ράλλης, Κ. Δημητρίου', year: i === 30 || i === 61 ? V[0].year : String(2026 - Math.floor(r() * 30)), genres_str: VCAT[i % 7][1], screenshot_uri: poster(t, i), time: 84 + Math.floor(r() * 60), rating_imdb: (5.5 + r() * 3.4).toFixed(1), cmd: '/media/' + (5000 + i) + '.mpg', series: [], category_id: VCAT[i % 7][0], hd: 1 }); } return V; }
-function sers() { if (SE) return SE; SE = []; const r = rng(9); for (let i = 0; i < 36; i++) { const t = ST[i % ST.length] + (i >= ST.length ? ' ' + (1 + Math.floor(i / ST.length)) : ''); SE.push({ id: 8000 + i + ':' + (8000 + i), name: t, description: DESC[(i + 1) % 4], year: String(2012 + Math.floor(r() * 14)), genres_str: SCAT[i % 4][1], screenshot_uri: poster(t, i + 40), rating_imdb: (6 + r() * 3).toFixed(1), director: '', actors: 'Ε. Παππά, Ν. Ράλλης', category_id: SCAT[i % 4][0], series: [], cmd: '' }); } return SE; }
-const fold = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-function paged(rows, p, per = 14) { p = Math.max(1, Number(p) || 1); return { total_items: rows.length, max_page_items: per, data: rows.slice((p - 1) * per, p * per) }; }
+function vods() { if (V) return V; V = []; const r = rng(5); for (let i = 0; i < 168; i++) { const t = i === 30 ? 'Το τελευταίο φεριμπότ 4K' : i === 61 ? 'Το τελευταίο φεριμπότ 720p' : VT[i % VT.length] + (i >= VT.length ? ' ' + (1 + Math.floor(i / VT.length)) : ''); V.push({ num: i + 1, name: t, stream_type: 'movie', stream_id: 5000 + i, stream_icon: poster(t, i), plot: DESC[i % 4] + ' ' + DESC[(i + 2) % 4], year: i === 30 || i === 61 ? V[0].year : String(2026 - Math.floor(r() * 30)), genre: VCAT[i % 7][1], dur: 84 + Math.floor(r() * 60), rating: (5.5 + r() * 3.4).toFixed(1), added: String(1800000000 - i), category_id: VCAT[i % 7][0], container_extension: 'mkv' }); } return V; }
+function sers() { if (SE) return SE; SE = []; const r = rng(9); for (let i = 0; i < 36; i++) { const t = ST[i % ST.length] + (i >= ST.length ? ' ' + (1 + Math.floor(i / ST.length)) : ''); SE.push({ num: i + 1, name: t, series_id: 8000 + i, plot: DESC[(i + 1) % 4], releaseDate: String(2012 + Math.floor(r() * 14)) + '-01-01', genre: SCAT[i % 4][1], cover: poster(t, i + 40), rating: (6 + r() * 3).toFixed(1), director: '', cast: 'Ε. Παππά, Ν. Ράλλης', last_modified: String(1800000000 - i), category_id: SCAT[i % 4][0] }); } return SE; }
+const cats = (l) => l.map(([id, t]) => ({ category_id: id, category_name: t, parent_id: 0 }));
+const listing = (rows) => ({ epg_listings: rows.map((p) => ({ id: p[4], title: p[2], description: p[3], start_timestamp: String(p[0]), stop_timestamp: String(p[1]), has_archive: p[5] })) });
+const t = () => Date.now() / 1000;
 
-export function handle(q, streamBase) {
-  const a = q.type + '/' + q.action; const t = Date.now() / 1000;
-  switch (a) {
-    case 'stb/handshake': return { token: 'DEMO' + Math.floor(t / 1e6), random: 'a1b2' };
-    case 'stb/get_profile': return { id: 1, status: 0, watchdog_timeout: 120, timeslot: 30 };
-    case 'stb/do_auth': return true;
-    case 'watchdog/get_events': return { data: [] };
-    case 'account_info/get_main_info': return { mac: '00:1A:79:00:00:01', phone: 'December 31, 2027, 11:59 pm' };
-    case 'itv/get_genres': return [{ id: '*', title: 'All' }].concat(GENRES.map(([id, title, c]) => ({ id, title, censored: c ? 1 : 0 })));
-    case 'itv/get_all_channels': return { total_items: channels().length, data: channels() };
-    case 'itv/get_ordered_list': return paged(channels().filter((c) => !q.genre || q.genre === '*' || c.tv_genre_id === q.genre), q.p);
-    case 'itv/get_epg_info': { const o = {}; channels().forEach((c) => { if (c.tv_genre_id !== '6') o[c.id] = schedule(c, t - 3600, t + Math.min(168, q.period) * 3600); }); return { data: o }; }
-    case 'itv/get_short_epg': { const c = channels().find((x) => x.id === String(q.ch_id)); return c ? schedule(c, t, t + 86400).slice(0, q.size || 10) : []; }
-    case 'epg/get_simple_data_table': { const c = channels().find((x) => x.id === String(q.ch_id)); const d = new Date(q.date + 'T00:00:00').getTime() / 1000; return paged(schedule(c, d, d + 86400), q.p, 10); }
-    case 'vod/get_categories': return [{ id: '*', title: 'All' }].concat(VCAT.map(([id, title, c]) => ({ id, title, censored: c ? 1 : 0 })));
-    case 'series/get_categories': return [{ id: '*', title: 'All' }].concat(SCAT.map(([id, title]) => ({ id, title })));
-    case 'vod/get_ordered_list': case 'series/get_ordered_list': {
-      const ser = q.type === 'series'; const mid = q.movie_id && q.movie_id !== '0' && q.movie_id !== 0;
-      if (ser && mid) { const n = Number(q.movie_id); return paged([1, 2, 3].slice(0, 1 + (n % 3)).map((s) => ({ id: q.movie_id + ':' + s, name: 'Season ' + s, cmd: 'eyJzZXJpZXM' + n + 's' + s, series: Array.from({ length: 6 + ((n + s) % 5) }, (_, i) => i + 1) })), q.p); }
-      let rows = (ser ? sers() : vods()).slice(); if (q.category && q.category !== '*') rows = rows.filter((v) => v.category_id === String(q.category));
-      if (q.search) rows = rows.filter((v) => fold(v.name).includes(fold(q.search)));
-      if (q.sortby === 'name') rows.sort((x, y) => x.name.localeCompare(y.name, 'el'));
-      if (q.sortby === 'rating') rows.sort((x, y) => y.rating_imdb - x.rating_imdb);
-      return paged(rows, q.p);
+// Όλο το πρόγραμμα μαζί. Τα μουσικά κανάλια λείπουν επίτηδες, για να φαίνεται και η άλλη διαδρομή.
+export function programs(from, to) { const o = {}; channels().forEach((c) => { if (c.g !== '6') o[c.id] = schedule(c, from, to); }); return o; }
+// Οι απαντήσεις του player_api.php για το δείγμα.
+export function api(q) {
+  switch (q.action) {
+    case 'get_live_categories': return cats(GENRES);
+    case 'get_vod_categories': return cats(VCAT);
+    case 'get_series_categories': return cats(SCAT);
+    case 'get_live_streams': return channels().map((c) => ({ num: c.num, name: c.name, stream_type: 'live', stream_id: +c.id, stream_icon: c.logo, epg_channel_id: c.x || null, is_adult: String(c.cen), category_id: c.g, tv_archive: c.arch, tv_archive_duration: c.arch ? 3 : 0 }));
+    case 'get_vod_streams': return vods();
+    case 'get_vod_info': { const v = vods().find((x) => String(x.stream_id) === String(q.vod_id)); return v ? { info: { plot: v.plot, director: 'Μ. Αλεξίου', cast: 'Ε. Παππά, Ν. Ράλλης, Κ. Δημητρίου', genre: v.genre, releasedate: v.year + '-03-01', duration_secs: v.dur * 60, rating: v.rating, movie_image: v.stream_icon }, movie_data: { stream_id: v.stream_id, container_extension: 'mkv' } } : {}; }
+    case 'get_series': return sers();
+    case 'get_series_info': {
+      const n = Number(q.series_id); const eps = {}; const ss = [1, 2, 3].slice(0, 1 + (n % 3));
+      ss.forEach((s) => { eps[s] = Array.from({ length: 6 + ((n + s) % 5) }, (_, i) => ({ id: String(n * 100 + (s - 1) * 20 + i + 1), episode_num: i + 1, title: `Σειρά - S0${s}E0${i + 1} - ${i === 1 ? 'Το γράμμα' : ''}`, container_extension: 'mp4', season: s, info: { duration_secs: 2700 } })); });
+      return { seasons: ss.map((s) => ({ season_number: s, name: 'Season ' + s })), info: {}, episodes: eps };
     }
-    case 'itv/create_link': case 'vod/create_link': case 'tv_archive/create_link': return { id: 1, cmd: 'ffmpeg ' + (streamBase || 'http://demo.invalid') + '/stream/' + q.type + '/' + encodeURIComponent(String(q.cmd || '').replace(/\W+/g, '').slice(-16)) + (q.series ? '-' + q.series : '') + '.mp4', error: '' };
-    default: return [];
+    case 'get_short_epg': { const c = channels().find((x) => x.id === String(q.stream_id)); return listing(c ? schedule(c, t(), t() + 86400).slice(0, Number(q.limit) || 4) : []); }
+    case 'get_simple_data_table': { const c = channels().find((x) => x.id === String(q.stream_id)); return listing(c ? schedule(c, t() - 3 * 86400, t() + 2 * 86400) : []); }
+    default: return { user_info: { auth: 1, status: 'Active', exp_date: '1830000000', max_connections: '1', active_cons: '0', allowed_output_formats: ['m3u8', 'ts'] }, server_info: { timezone: 'Europe/Athens' } };
   }
 }
-let IX = null;
-export async function demoFind(q) { if (!IX) { IX = [new Index(vods(), (x) => x.name), new Index(sers(), (x) => x.name)]; await Promise.all(IX.map((i) => i.build())); } return IX.map((i) => i.find(q, 60).items); }
+export const DEMO = { type: 'xtream', url: 'http://demo.invalid', login: 'demo', password: 'demo' };
+const json = async (url) => api(Object.fromEntries(new URL(url).searchParams));
 // Αντικαθιστά την υπηρεσία όταν επιλέγεις «Δοκιμή με δείγμα».
 export async function demoCall(path, body) {
   await new Promise((r) => setTimeout(r, 40));
-  if (path !== '/portal') return { status: 200, type: '', host: 'demo' };
-  let js = handle(body.params);
-  if (body.slim === 'channels') js = slimChannels(js); if (body.slim === 'epg') js = slimEpg(js, body.want);
-  return { status: 200, url: body.endpoint, data: { js } };
+  if (path === '/xc') return { r: await xc(body, json) };
+  if (path === '/xmltv') return { programs: programs(body.from, body.to), matched: channels().length, channels: channels().length, count: 0 };
+  return { status: 200, type: '', host: 'demo' };
 }

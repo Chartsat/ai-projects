@@ -1,7 +1,7 @@
 // Αρχική: αναζήτηση, ό,τι παίζει τώρα εκεί που το άφησες, γρήγορες ενέργειες και σειρές με περιεχόμενο.
 import { $, $$, esc, h, ico, hm, now, clamp, mins, plural, thumb, lazy } from '../util.js';
 import { S } from '../store.js';
-import { lib, visibleChannels, favs, recent, progress, Catalog, loadCats, visibleCats, hidden, bus } from '../library.js';
+import { lib, visibleChannels, favs, recent, progress, Catalog, loadCats, hidden, bus } from '../library.js';
 import * as epg from '../epg.js';
 import { playLive, playVod, channelMenu, logo } from '../play.js';
 import { itemMenu } from '../ui/item.js';
@@ -17,8 +17,8 @@ export class Home {
   destroy() { this.dead = true; this.off(); clearTimeout(this.sT); clearTimeout(this.wT); }
   soft() { clearTimeout(this.sT); this.sT = setTimeout(() => this.build(), 400); }
   async load() {
-    if (store) return; const key = lib.portal; store = { vod: [], series: [] };
-    const grab = async (t) => { try { await loadCats(t); const c = new Catalog(t, { cat: t === 'series' && lib.seriesFromVod ? (visibleCats(t)[0] || { id: '*' }).id : '*' }); await c.more(14); if (lib.portal === key && store) { store[t] = c.items.slice(0, 18); this.build(); if (t === 'vod' && key.details) Promise.all(store.vod.filter((i) => i.img).slice(0, 4).map((i) => key.details(i).catch(() => {}))).then(() => { if (!this.dead) this.build(); }); } } catch (e) { /* ο πάροχος δεν έχει αυτή την ενότητα */ } };
+    if (store) return; const key = lib.source; store = { vod: [], series: [] };
+    const grab = async (t) => { try { await loadCats(t); const c = new Catalog(t, { cat: '*' }); await c.more(14); if (lib.source === key && store) { store[t] = c.items.slice(0, 18); this.build(); if (t === 'vod' && key.details) Promise.all(store.vod.filter((i) => i.img).slice(0, 4).map((i) => key.details(i).catch(() => {}))).then(() => { if (!this.dead) this.build(); }); } } catch (e) { /* ο πάροχος δεν έχει αυτή την ενότητα */ } };
     await grab('vod'); grab('series');
   }
   slides() {

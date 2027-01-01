@@ -1,23 +1,21 @@
 'use strict';
 /* Kyma TV: η υπηρεσία που τρέχει μέσα στην τηλεόραση.
- * Μια εφαρμογή ιστού στο Tizen δεν μπορεί να στείλει τις κεφαλίδες Cookie και User-Agent που
- * ζητάει ένα Stalker portal. Τις στέλνει αυτή η υπηρεσία, μόνο για λογαριασμό της ίδιας της
- * τηλεόρασης: αιτήματα από άλλη συσκευή του δικτύου απορρίπτονται.
+ * Κατεβάζει και διαβάζει τις μεγάλες λίστες και το πρόγραμμα έξω από τη σελίδα, για να μένει ομαλή η
+ * οθόνη, και κρατά το ευρετήριο της αναζήτησης. Δουλεύει μόνο για την ίδια την τηλεόραση: αιτήματα
+ * από άλλη συσκευή του δικτύου απορρίπτονται.
  */
 import http from 'http';
 import https from 'https';
 import zlib from 'zlib';
-import crypto from 'crypto';
 import { StringDecoder } from 'string_decoder';
 import { nameKeys } from '../src/shared/match.js';
-import { slimChannels, slimEpg, limitEpg } from '../src/shared/slim.js';
+import { limitEpg } from '../src/shared/slim.js';
 import { xc, forget } from '../src/shared/xc.js';
 import { variants } from '../src/shared/hls.js';
 
 const PORT = Number((typeof process !== 'undefined' && process.env && process.env.KYMA_PORT) || 18477);
 const DEV = !!(typeof process !== 'undefined' && process.env && process.env.KYMA_DEV);
 const PROTO = 1;
-const MAG_UA = 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 4 rev: 2721 Mobile Safari/533.3';
 const agents = {
   'http:': new http.Agent({ keepAlive: true, maxSockets: 6 }),
   'https:': new https.Agent({ keepAlive: true, maxSockets: 6 }),
@@ -55,9 +53,9 @@ function open(url, opt, hops) {
         try { next = new URL(loc, u); } catch (e) { return reject(fail('bad-url', 'bad redirect')); }
         const o = Object.assign({}, opt);
         if (next.hostname !== u.hostname) {
-          // Τα στοιχεία του portal δεν ακολουθούν μια ανακατεύθυνση σε άλλον διακομιστή.
+          // Τα στοιχεία σύνδεσης δεν ακολουθούν μια ανακατεύθυνση σε άλλον διακομιστή.
           o.headers = Object.assign({}, opt.headers);
-          delete o.headers.Cookie; delete o.headers.Authorization; delete o.headers.SN;
+          delete o.headers.Cookie; delete o.headers.Authorization;
         }
         return resolve(open(next.href, o, hops + 1));
       }
@@ -89,47 +87,6 @@ async function text(url, opt) {
     r.res.on('error', bad);
     r.res.on('aborted', () => bad(fail('network', 'connection cut')));
   });
-}
-
-/* ---------- Stalker ---------- */
-// Το cmd φτάνει στο portal όπως το είχε στείλει το ίδιο: ό,τι έχει ήδη %XX δεν κωδικοποιείται ξανά.
-function encCmd(v) { return String(v).replace(/[^A-Za-z0-9\-._~%/:?=,@$[\]!*'()]/g, encodeURIComponent); }
-
-function portalUrl(endpoint, params) {
-  const q = Object.keys(params).filter((k) => params[k] !== undefined && params[k] !== null)
-    .map((k) => encodeURIComponent(k) + '=' + (k === 'cmd' ? encCmd(params[k]) : encodeURIComponent(params[k])));
-  if (!('JsHttpRequest' in params)) q.push('JsHttpRequest=1-xml');
-  return endpoint.split('?')[0] + '?' + q.join('&');
-}
-
-function magHeaders(b) {
-  const h = {
-    'User-Agent': b.ua || MAG_UA, 'X-User-Agent': 'Model: MAG250; Link: WiFi',
-    Cookie: 'mac=' + encodeURIComponent(b.mac) + '; stb_lang=en; timezone=' + encodeURIComponent(b.tz || 'Europe/Athens'),
-    Accept: '*/*', 'Accept-Encoding': 'gzip, deflate', Referer: b.endpoint.replace(/(server\/load|portal)\.php.*$/, '') + 'c/',
-  };
-  if (b.token) h.Authorization = 'Bearer ' + b.token;
-  if (b.sn) h.SN = b.sn;
-  return h;
-}
-
-async function portal(b) {
-  const params = Object.assign({}, b.params);
-  if (params.prehash === true) params.prehash = crypto.createHash('sha1').update(String(b.mac).toUpperCase()).digest('hex').toUpperCase();
-  const r = await text(portalUrl(b.endpoint, params), { headers: magHeaders(b), timeout: b.timeout || 20000, insecure: b.insecure });
-  const what = (params.type || '') + '/' + (params.action || '');
-  let body = r.text.trim();
-  const head = '{"status":' + r.status + ',"url":' + JSON.stringify(r.url.split('?')[0]) + ',';
-  let data;
-  try { data = JSON.parse(body); } catch (e) {
-    const i = body.indexOf('{"js"');
-    if (i > 0) { body = body.slice(i); try { data = JSON.parse(body); } catch (e2) { data = undefined; } }
-  }
-  log(what + ' ' + r.status + ' ' + r.text.length + 'b' + (data === undefined ? ' όχι JSON' : ''));
-  if (data === undefined) return head + '"text":' + JSON.stringify(body.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 300)) + '}';
-  if (b.slim === 'channels') return head + '"data":' + JSON.stringify({ js: slimChannels(data && data.js) }) + '}';
-  if (b.slim === 'epg') return head + '"data":' + JSON.stringify({ js: b.split ? split(slimEpg(data && data.js, b.want) || {}, 250) : slimEpg(data && data.js, b.want) }) + '}';
-  return head + '"data":' + body + '}';
 }
 
 // Το πρόγραμμα όλων των καναλιών δίνεται σε κομμάτια, για να μη κολλά η οθόνη όσο το διαβάζει.
@@ -176,7 +133,7 @@ async function xmltv(b) {
     if (w.x) { const k = w.x.toLowerCase(); byId.set(k, (byId.get(k) || []).concat(w.id)); }
     for (const n of w.n || []) byName.set(n, (byName.get(n) || []).concat(w.id));
   }
-  const target = new Map(); // κανάλι XMLTV -> κανάλια του portal
+  const target = new Map(); // κανάλι XMLTV -> κανάλια του παρόχου
   const claimed = new Set();
   const names = [];
   const out = {};
@@ -276,7 +233,7 @@ function allowed(req) {
   const o = req.headers.origin;
   return DEV || !o || !/^https?:/i.test(o);
 }
-const routes = { '/portal': portal, '/xc': xtream, '/xmltv': xmltv, '/probe': probe, '/variants': levels, '/part': part, '/free': free };
+const routes = { '/xc': xtream, '/xmltv': xmltv, '/probe': probe, '/variants': levels, '/part': part, '/free': free };
 
 const server = http.createServer((req, res) => {
   const path = req.url.split('?')[0];

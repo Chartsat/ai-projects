@@ -5,7 +5,7 @@ import { normName } from './shared/match.js';
 import { label, bare } from './shared/label.js';
 
 export const bus = new Bus();
-export const lib = { portal: null, genres: [], channels: [], byId: new Map(), cats: { vod: null, series: null }, seriesFromVod: false };
+export const lib = { source: null, genres: [], channels: [], byId: new Map(), cats: { vod: null, series: null } };
 const ADULT = /(^|[^a-z])(xxx|adult|adults|porn|18\+|\+18|ενηλικ)/;
 export const isAdult = (c) => !!c.cen || ADULT.test(fold(c.t));
 
@@ -94,50 +94,24 @@ export function chNum(c) { if (!settings.renum) return c.num; if (!cache.pos || 
 export function byNumber(n) { return (settings.renum ? visibleChannels('*')[n - 1] : visibleChannels('*').find((c) => c.num === n)) || null; }
 
 /* ---------- ταινίες και σειρές ---------- */
-const SER = /(series|serie|serien|σειρ|sezon|season)/;
-export async function loadCats(type) {
-  if (lib.cats[type]) return lib.cats[type];
-  let list = [];
-  try { list = await lib.portal.cats(type); } catch (e) { if (type === 'vod') throw e; }
-  if (type === 'series' && !list.length) {
-    // Τα παλιότερα Ministra βάζουν τις σειρές μέσα στις ταινίες.
-    lib.seriesFromVod = true;
-    list = (await loadCats('vod')).filter((c) => SER.test(fold(c.t)));
-  }
-  lib.cats[type] = list; return list;
-}
-export const apiType = (type) => (type === 'series' && lib.seriesFromVod ? 'vod' : type);
+export async function loadCats(type) { if (!lib.cats[type]) lib.cats[type] = await lib.source.cats(type); return lib.cats[type]; }
 export function visibleCats(type) { return arrange(type, 'cats', lib.cats[type] || []).filter((c) => !hidden.cat(type, c.id) && (settings.adult || !isAdult(c))); }
 export function shown(type, it) { return !hidden.item(type, it.id) && !(it.cat && hidden.cat(type, it.cat)) && (settings.adult || !(lib.cats[type] || []).some((c) => c.id === it.cat && isAdult(c))); }
 
 // Μια λίστα που φορτώνει σελίδες όσο προχωράς, χωρίς όσα έχεις αφαιρέσει.
 export class Catalog {
-  constructor(type, opt, { all = false } = {}) { this.type = type; this.opt = opt; this.raw = []; this.items = []; this.page = 0; this.total = null; this.busy = null; this.done = false; this.error = null; this.all = all; this.seen = new Set(); this.queue = null; this.q = 0; }
+  constructor(type, opt, { all = false } = {}) { this.type = type; this.opt = opt; this.raw = []; this.items = []; this.page = 0; this.total = null; this.busy = null; this.done = false; this.error = null; this.all = all; this.seen = new Set(); }
   filter() { this.items = this.all ? this.raw : this.raw.filter((i) => shown(this.type, i)); return this.items; }
-  take(r, cat) {
-    let fresh = 0;
-    r.items.forEach((i) => { if (this.seen.has(i.id)) return; this.seen.add(i.id); if (!i.cat && cat !== '*') i.cat = cat; if (this.type === 'series') { i.type = lib.seriesFromVod ? 'vod' : 'series'; i.ser = 1; } this.raw.push(i); fresh++; });
-    return fresh;
-  }
   more(want = 1) {
     if (this.done) return Promise.resolve(this.items);
     if (this.busy) return this.busy;
     this.busy = (async () => {
-      const from = this.items.length; let guard = 0; this.error = null;
+      const from = this.items.length; let guard = 0; this.error = null; const only = this.all || this.opt.cat !== '*' ? undefined : visibleCats(this.type).map((c) => c.id);
       try {
         while (!this.done && this.items.length - from < want && guard++ < 12) {
-          const cat = this.queue ? this.queue[this.q] : this.opt.cat;
-          const many = this.page === 0 ? 1 : 3; const ps = [];
-          for (let i = 1; i <= many; i++) ps.push(lib.portal.list(apiType(this.type), { ...this.opt, cat, p: this.page + i, only: this.all || cat !== '*' ? undefined : visibleCats(this.type).map((c) => c.id) }));
-          const rs = await Promise.all(ps); this.page += many;
-          // Αν το portal δεν λέει σε ποια κατηγορία ανήκει κάθε τίτλος, το «Όλες» χτίζεται από όσες κατηγορίες έχεις κρατήσει.
-          if (!this.all && !this.queue && cat === '*' && !this.opt.search && this.page === 1 && rs[0].items.length && !rs[0].items[0].cat && visibleCats(this.type).length < (lib.cats[this.type] || []).length) {
-            this.queue = visibleCats(this.type).map((c) => c.id); this.q = 0; this.page = 0; this.total = null; if (!this.queue.length) this.done = true; continue;
-          }
-          let fresh = 0; let size = 0; rs.forEach((r) => { size = r.total || size; fresh += this.take(r, cat); });
-          const per = rs[0].per || 14; const end = !fresh || this.page * per >= size;
-          if (this.queue) { if (end) { this.q++; this.page = 0; if (this.q >= this.queue.length) this.done = true; } } else { this.total = size; if (end) this.done = true; }
-          this.filter();
+          const r = await lib.source.list(this.type, { ...this.opt, p: this.page + 1, only }); this.page++; this.total = r.total; let fresh = 0;
+          r.items.forEach((i) => { if (!this.seen.has(i.id)) { this.seen.add(i.id); this.raw.push(i); fresh++; } });
+          if (!fresh || this.page * r.per >= r.total) this.done = true; this.filter();
         }
       } catch (e) { this.error = e; }
       this.busy = null; return this.items;

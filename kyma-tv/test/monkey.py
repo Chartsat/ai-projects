@@ -9,7 +9,7 @@ async def run(p,seed):
         k=r.choice(ks); await pg.evaluate("(k)=>{const a=document.activeElement;if(a&&a.tagName==='INPUT'){if(!a.value)a.value='α';k=k==='back'?'ime-cancel':k==='enter'?'ime-done':k}kyma.app.key(k)}",k); await pg.wait_for_timeout(r.choice([5,5,20,120]))
         if i%40==39:
             await pg.wait_for_timeout(700); st=await pg.evaluate("()=>({n:kyma.app.name,full:kyma.P.full,rail:kyma.app.rail,ready:kyma.app.ready,modal:!!document.querySelector('.veil'),foc:document.querySelectorAll('.foc').length,inp:document.activeElement.tagName})")
-            if st['ready'] and not st['full'] and not st['modal'] and not st['foc']: lost+=1; await pg.screenshot(path=f'test/out/lost{seed}_{i}.png'); print('χωρίς εστίαση',seed,i,st)
+            if st['ready'] and not st['full'] and not st['modal'] and not st['foc']: lost+=1; await pg.screenshot(path=f'/tmp/lost{seed}_{i}.png'); print('χωρίς εστίαση',seed,i,st)
             if not st['ready']: await pg.evaluate("kyma.app.cur.connect(true)"); await pg.wait_for_timeout(1200)
         if errs: print(seed,i,k,errs[0]); break
     await b.close(); return len(errs)+lost

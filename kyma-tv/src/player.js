@@ -4,7 +4,6 @@ import { settings } from './store.js';
 import { langCode } from './quality.js';
 
 export const UAS = {
-  mag: 'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 4 rev: 2721 Mobile Safari/533.3',
   vlc: 'VLC/3.0.20 LibVLC/3.0.20', tv: '',
 };
 const AVERR = {
@@ -52,7 +51,6 @@ class AV extends Bus {
       av.setDisplayRect(0, 0, 1920, 1080);
       this.aspect(o.aspect || settings.aspect);
       if (o.ua) set('USER_AGENT', o.ua);
-      if (o.cookie) set('COOKIE', o.cookie);
       // Στο HLS ξεκινά από την καλύτερη ποιότητα. Αν το όνομα λέει 4K, δεσμεύεται εξαρχής αποκωδικοποιητής 4K.
       if (/\.m3u8|extension=m3u8|\.mpd/i.test(url)) set('ADAPTIVE_INFO', (o.rate ? 'BITRATES=' + o.rate + '|STARTBITRATE=' + o.rate + '|SKIPBITRATE=' + o.rate : 'STARTBITRATE=HIGHEST|SKIPBITRATE=LOWEST') + (o.uhd ? '|FIXED_MAX_RESOLUTION=3840X2160' : ''));
       const first = Math.max(4, o.buffer || 4);

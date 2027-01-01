@@ -1,4 +1,4 @@
-// Πρόγραμμα καναλιών. Ενώνει ό,τι δίνει το portal (μαζικά, ανά κανάλι, ανά ημέρα) με προαιρετικό
+// Πρόγραμμα καναλιών. Ενώνει ό,τι δίνει ο πάροχος (μαζικά, ανά κανάλι, ανά ημέρα) με προαιρετικό
 // XMLTV, το καθαρίζει από επικαλύψεις και το κρατά στην τηλεόραση ώστε να φαίνεται αμέσως.
 import { Bus, Pool, now, dayStart, dateStr } from './util.js';
 import { S, get, put, settings } from './store.js';
@@ -9,7 +9,7 @@ import { Index } from './shared/find.js';
 export const ebus = new Bus();
 let gen = 0;
 const data = new Map(); // κανάλι -> [[s,e,t,d,id,a]]
-const from = new Map(); // κανάλι -> 'portal' | 'xmltv'
+const from = new Map(); // κανάλι -> 'provider' | 'xmltv'
 let memo = new Map();
 let asked = new Map(); let days = new Set();
 const pool = new Pool(3);
@@ -17,7 +17,7 @@ export const stat = { bulk: 'idle', bulkCount: 0, bulkAt: 0, xml: 'idle', xmlInf
 
 let covered = null; let catchUp = null;
 bus.on('library', () => {
-  gen++; if (!covered || !lib.portal) return; clearTimeout(catchUp);
+  gen++; if (!covered || !lib.source) return; clearTimeout(catchUp);
   catchUp = setTimeout(() => { const n = visibleChannels('*').filter((c) => !covered.has(c.id)).length; if (n > 15) loadBulk(); }, 9000);
 });
 let soon = null;
@@ -70,7 +70,7 @@ function absorb(map, src) {
   let n = 0;
   Object.keys(map || {}).forEach((id) => {
     const rows = map[id]; if (!rows.length) return;
-    const other = from.get(id); const first = settings.epgFirst;
+    const other = from.get(id); const first = settings.epgFirst === 'xmltv' ? 'xmltv' : 'provider';
     // Η προτιμώμενη πηγή κερδίζει, η άλλη συμπληρώνει μόνο τα κενά κανάλια.
     if (other && other !== src && other === first) { const l = data.get(id) || []; if (l.length && l[l.length - 1][1] > now() + 3 * 3600) return; }
     if (other && other !== src && src === first) data.set(id, tidy(rows)); else data.set(id, merge(data.get(id), rows));
@@ -82,7 +82,7 @@ const idle = (ms = 60) => new Promise((r) => (window.requestIdleCallback ? reque
 // Διαβάζει και γράφει λίγα κανάλια τη φορά: η οθόνη μένει ομαλή ακόμη και με χιλιάδες.
 export async function restore(key) {
   const c = await get('epg'); if (!c || c.key !== key || !c.n) return false; const cut = now() - 7 * 86400;
-  for (let i = 0; i < c.n; i++) { const d = await get('epg:' + i); if (!d || d.v !== c.v) continue; Object.keys(d.data).forEach((id) => { data.set(id, d.data[id].filter((p) => p[1] > cut)); from.set(id, d.from[id] || 'portal'); }); await idle(); }
+  for (let i = 0; i < c.n; i++) { const d = await get('epg:' + i); if (!d || d.v !== c.v) continue; Object.keys(d.data).forEach((id) => { data.set(id, d.data[id].filter((p) => p[1] > cut)); from.set(id, d.from[id] === 'xmltv' ? 'xmltv' : 'provider'); }); await idle(); }
   stat.bulkAt = c.at || 0; stat.bulkCount = data.size; changed(); return data.size > 0;
 }
 let key = null; let writing = 0;
@@ -94,7 +94,7 @@ async function persist() {
 // Μια μαζική απάντηση έρχεται ολόκληρη ή σε κομμάτια από την υπηρεσία.
 async function take(r, src) {
   if (!r || !r.parts) { absorb(r, src); return Object.keys(r || {}).length; } let n = 0;
-  for (let i = 0; i < r.parts; i++) { const m = await lib.portal.call('/part', { id: r.id, i }, 30000); n += Object.keys(m).length; absorb(m, src); await idle(); } return n;
+  for (let i = 0; i < r.parts; i++) { const m = await lib.source.call('/part', { id: r.id, i }, 30000); n += Object.keys(m).length; absorb(m, src); await idle(); } return n;
 }
 
 /* ---------- αναζήτηση στο πρόγραμμα ---------- */
@@ -116,7 +116,7 @@ export async function loadBulk() {
     let n = 0;
     const plan = want.length > 1500 ? [30, 6] : [168, 24];
     for (const hours of plan) {
-      try { const r = await lib.portal.epgBulk(hours, want, chans); n = await take(r && r.programs ? r.programs : r, 'portal'); if (n) break; } catch (e) { if (hours === plan[1]) throw e; }
+      try { const r = await lib.source.epgBulk(hours, want, chans); n = await take(r && r.programs ? r.programs : r, 'provider'); if (n) break; } catch (e) { if (hours === plan[1]) throw e; }
     }
     stat.bulk = n ? 'ok' : 'none'; stat.bulkCount = n; if (n) stat.bulkAt = now();
   } catch (e) { stat.bulk = 'fail'; stat.bulkError = e; }
@@ -127,7 +127,7 @@ export async function loadXmltv() {
   stat.xml = 'busy'; stat.xmlError = null; ebus.emit('status');
   const want = visibleChannels('*').map((c) => ({ id: c.id, x: c.x || '', n: nameKeys(c.n) }));
   try {
-    const r = await lib.portal.call('/xmltv', { url, want, from: now() - 86400, to: now() + 7 * 86400, insecure: settings.insecure, split: 1 }, 260000);
+    const r = await lib.source.call('/xmltv', { url, want, from: now() - 86400, to: now() + 7 * 86400, insecure: settings.insecure, split: 1 }, 260000);
     await take(r.programs, 'xmltv'); stat.xml = 'ok'; stat.xmlInfo = { matched: r.matched, channels: r.channels, of: want.length };
   } catch (e) { stat.xml = 'fail'; stat.xmlError = e; }
   ebus.emit('status'); persist();
@@ -140,7 +140,7 @@ export function need(ids) {
     const x = at(id); if (x.cur && x.next) return;
     if (asked.get(id) > t - 900) return;
     asked.set(id, t);
-    pool.add(() => lib.portal.epgShort(id, 20).then((rows) => { stat.short++; if (rows.length) absorb({ [id]: rows }, 'portal'); }, () => {}), true);
+    pool.add(() => lib.source.epgShort(id, 20).then((rows) => { stat.short++; if (rows.length) absorb({ [id]: rows }, 'provider'); }, () => {}), true);
   });
 }
 // Ολόκληρη ημέρα για κανάλια με αρχείο, όταν κοιτάς προς τα πίσω.
@@ -152,7 +152,7 @@ export function needDay(ids, t) {
     if (today && between(id, t, now()).length > 2) return;
     if (t > now() && between(id, dayStart(t), dayStart(t) + 86400).length > 2) return;
     days.add(k);
-    pool.add(() => lib.portal.epgDay(id, d).then((rows) => { if (rows.length) absorb({ [id]: rows }, 'portal'); }, () => { days.delete(k); }), true);
+    pool.add(() => lib.source.epgDay(id, d).then((rows) => { if (rows.length) absorb({ [id]: rows }, 'provider'); }, () => { days.delete(k); }), true);
   });
 }
 let timer = null;

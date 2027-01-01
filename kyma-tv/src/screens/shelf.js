@@ -1,13 +1,13 @@
 // Ταινίες και σειρές: κατηγορίες αριστερά, αφίσες δεξιά, φόρτωση όσο προχωράς.
 import { $, esc, h, ico, debounce, plural, thumb, lazy } from '../util.js';
 import { lib, loadCats, visibleCats, Catalog, favs, hidden, progress } from '../library.js';
-import { explain } from '../stalker.js';
+import { explain } from '../errors.js';
 import { S } from '../store.js';
 import { VGrid } from '../ui/grid.js';
 import { itemMenu } from '../ui/item.js';
 import { menu } from '../ui/modal.js';
 import { app } from '../app.js';
-export const SORT = [['added', 'Νεότερες πρώτα'], ['name', 'Αλφαβητικά'], ['rating', 'Βαθμολογία'], ['top', 'Δημοφιλείς']];
+export const SORT = [['added', 'Νεότερες πρώτα'], ['name', 'Αλφαβητικά'], ['rating', 'Βαθμολογία']];
 export function posterHtml(x) { const p = progress.get(x.type + ':' + x.id); return `<div class="im">${x.img ? lazy(thumb(x.img), 'onerror="this.remove()"') : ''}<span>${esc(x.t)}</span>${x.r ? `<b>${x.r.toFixed(1)}</b>` : ''}${p && p.pos ? `<div class="bar"><i style="width:${(p.pos / (p.dur || 1)) * 100}%"></i></div>` : ''}</div><strong>${esc(x.t)}</strong><small>${esc(x.y)}</small>`; }
 export class Shelf {
   constructor(type) {
@@ -19,7 +19,7 @@ export class Shelf {
   }
   destroy() { this.dead = true; this.soon.cancel(); }
   async start() { this.say('<i class="spin"></i>Φορτώνει'); try { await loadCats(this.type); } catch (e) { return this.say(esc(explain(e))); } if (this.dead) return undefined; this.menu(); return this.open(true); }
-  menu() { const l = []; if (favs.items(this.type).length) l.push({ id: 'fav', t: 'Αγαπημένα' }); if (!(this.type === 'series' && lib.seriesFromVod)) l.push({ id: '*', t: 'Όλες' }); this.cats = l.concat(visibleCats(this.type)); if (!this.cats.some((c) => c.id === this.m.cat)) this.m.cat = (this.cats[0] || { id: '*' }).id; this.g1.set(this.cats.length, Math.max(0, this.cats.findIndex((c) => c.id === this.m.cat))); }
+  menu() { const l = []; if (favs.items(this.type).length) l.push({ id: 'fav', t: 'Αγαπημένα' }); l.push({ id: '*', t: 'Όλες' }); this.cats = l.concat(visibleCats(this.type)); if (!this.cats.some((c) => c.id === this.m.cat)) this.m.cat = (this.cats[0] || { id: '*' }).id; this.g1.set(this.cats.length, Math.max(0, this.cats.findIndex((c) => c.id === this.m.cat))); }
   say(t) { let e = $('.say', this.el); if (!t) { if (e) e.remove(); return; } if (!e) { e = h('<div class="say"></div>'); $('.body', this.el).appendChild(e); } e.innerHTML = t; }
   head() { const c = this.cats.find((x) => x.id === this.m.cat); $('h2', this.el).textContent = c && c.id !== '*' ? c.t : this.name; const n = this.cat.total === null ? 0 : this.cat.total; $('header span', this.el).textContent = n ? plural(n, 'τίτλος', 'τίτλοι') : ''; $('header .sel', this.el).innerHTML = `${ico('filter')}<span>${SORT.find((s) => s[0] === this.m.sort)[1]}</span>`; }
   async open(keep) {
@@ -33,7 +33,7 @@ export class Shelf {
   active(v) { this.on = v; this.g1.setActive(v && this.col === 0); this.g2.setActive(v && this.col === 1); $('header .sel', this.el).classList.toggle('foc', !!v && this.col === 2); $('.find', this.el).classList.toggle('foc', !!v && this.col === 3); }
   find() { app.go('search', { type: true, first: this.type }); }
   refresh() { if (this.cat && this.cat.filter) { this.cat.filter(); this.g2.set(this.cat.items.length, this.m.i); } this.active(this.on); } onLibrary() { this.menu(); this.refresh(); }
-  async sort() { const v = await menu({ title: 'Σειρά εμφάνισης', items: SORT.filter((s) => s[0] !== 'top' || lib.portal.kind !== 'xtream').map(([id, t]) => ({ t, v: id, on: id === this.m.sort })) }); if (v && v !== this.m.sort) { this.m.sort = v; S.set('shelf', { ...S.get('shelf', {}), [this.type]: v }); this.col = 1; this.open(); } }
+  async sort() { const v = await menu({ title: 'Σειρά εμφάνισης', items: SORT.map(([id, t]) => ({ t, v: id, on: id === this.m.sort })) }); if (v && v !== this.m.sort) { this.m.sort = v; S.set('shelf', { ...S.get('shelf', {}), [this.type]: v }); this.col = 1; this.open(); } }
   key(k) {
     if (this.col === 2) { if (k === 'down') { this.col = 1; this.active(true); } else if (k === 'enter') this.sort(); else if (k === 'left') { this.col = 1; this.active(true); } else if (k === 'right') { this.col = 3; this.active(true); } else if (k === 'back') return false; return true; }
     if (this.col === 3) { if (k === 'down') { this.col = 1; this.active(true); } else if (k === 'enter') this.find(); else if (k === 'left') { this.col = 2; this.active(true); } else if (k === 'back') return false; return true; }

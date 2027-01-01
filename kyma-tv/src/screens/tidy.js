@@ -5,7 +5,7 @@ import { S, settings } from '../store.js';
 import { bare } from '../shared/label.js';
 import { VGrid } from '../ui/grid.js';
 import { menu, input, confirm, toast } from '../ui/modal.js';
-import { explain } from '../stalker.js';
+import { explain } from '../errors.js';
 import { logo } from '../play.js';
 import { SORT } from './shelf.js';
 import { app } from '../app.js';
@@ -113,7 +113,7 @@ export class Tidy {
     const v = await menu({ title: 'Ταξινόμηση', items: [{ t: 'Κατηγορίες', sub: MODE[cm], icon: 'sort', v: 'cats' }, c && g === 'fav' && { t: 'Αγαπημένα', sub: 'Με τη σειρά που τα έβαλες', icon: 'star', v: 'fav' }, im && { t: star ? 'Όλα τα κανάλια' : 'Κανάλια στην κατηγορία «' + c.t + '»', sub: ml(im), icon: 'live', v: 'items' }, tv && { t: 'Κανάλια σε κάθε κατηγορία', sub: 'Ίδια ταξινόμηση παντού', icon: 'live', v: 'each' }, tv && { t: 'Αρίθμηση', sub: settings.renum ? '1, 2, 3 με τη σειρά μου' : 'Του παρόχου', icon: 'list', v: 'num' }, !tv && { t: 'Τίτλοι μέσα στις κατηγορίες', sub: SORT.find((s) => s[0] === sh)[1], icon: 'movie', v: 'titles' }].filter(Boolean) }); if (!v) return;
     const pick = (title, keys, on, lab = (k) => MODE[k]) => menu({ title, items: keys.map((k) => ({ t: lab(k), sub: k === 'manual' ? 'Ξεκινά από τη σειρά που βλέπεις τώρα' : '', v: k, on: k === on })) });
     if (v === 'num') { settings.renum = !settings.renum; dropCache(); bus.emit('library'); toast(settings.renum ? 'Τα κανάλια αριθμούνται 1, 2, 3 με τη σειρά σου' : 'Επέστρεψαν οι αριθμοί του παρόχου', { icon: 'check' }); this.g2.refresh(); return; }
-    if (v === 'titles') { const r = await menu({ title: 'Σειρά τίτλων', items: SORT.filter((s) => s[0] !== 'top' || lib.portal.kind !== 'xtream').map(([id, t]) => ({ t, v: id, on: id === sh })) }); if (r) { S.set('shelf', { ...S.get('shelf', {}), [T]: r }); if (app.mem[T]) app.mem[T].sort = r; this.shownCat = null; this.load(); } return; }
+    if (v === 'titles') { const r = await menu({ title: 'Σειρά τίτλων', items: SORT.map(([id, t]) => ({ t, v: id, on: id === sh })) }); if (r) { S.set('shelf', { ...S.get('shelf', {}), [T]: r }); if (app.mem[T]) app.mem[T].sort = r; this.shownCat = null; this.load(); } return; }
     if (v === 'fav') { const r = await pick('Αγαπημένα', ['manual', 'name'], 'manual'); if (r === 'name') { const az = new Intl.Collator('el', { numeric: true, sensitivity: 'base' }); favs.arrange(T, this.items.slice().sort((a, b) => az.compare(bare(nm(a)), bare(nm(b)))).map((x) => x.id)); this.shownCat = null; this.load(); } else if (r) this.zone(3); return; }
     if (v === 'cats') { const r = await pick('Κατηγορίες', ['prov', 'manual', 'greek', 'name'], cm); if (!r) return; if (r === 'manual') { if (cm !== 'manual') this.save('c'); this.zone(2); toast('Κράτα πατημένο το OK πάνω σε μια κατηγορία για να τη μετακινήσεις.', { ms: 4500 }); this.head(); return; } order.set(T, 'cats', r); this.open(g); return; }
     if (v === 'each') { const r = await pick('Κανάλια σε κάθε κατηγορία', ['prov', 'name', 'res', 'seen'], ''); if (!r) return; order.each(T, lib.genres.map((x) => x.id), r); this.shownCat = null; this.load(); toast('Έγινε σε όλες τις κατηγορίες', { icon: 'check' }); return; }

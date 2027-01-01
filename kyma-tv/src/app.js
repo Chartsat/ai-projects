@@ -3,9 +3,9 @@ import { $, $$, esc, h, ico, hm, now, longDate, isTizen } from './util.js';
 import { S, settings, initStore } from './store.js';
 import { initInput } from './input.js';
 import { callService, readTv, ensureService } from './bridge.js';
-import { Stalker, explain } from './stalker.js';
+import { explain } from './errors.js';
 import { Xtream } from './xtream.js';
-import { demoCall, demoFind } from './demo.js';
+import { demoCall, DEMO } from './demo.js';
 import * as L from './library.js';
 import * as epg from './epg.js';
 import { P, playKey, playLive, stop, onHide, onShow, isLiveBehind, subSize } from './play.js';
@@ -64,20 +64,19 @@ export const app = {
   call: (path, body, t) => (app.demo ? demoCall(path, body) : callService(path, body, t)),
   async connect(conf, step) {
     app.demo = !!conf.demo; const p = make(conf);
-    const c = conf.demo ? Object.assign(p.conf, { endpoint: 'http://demo.invalid/portal.php', mac: '00:1A:79:00:00:01', demo: true }) : p.conf;
-    await p.connect(step); S.set('conf', { ...c, endpoint: p.conf.endpoint }); if (L.lib.portal) L.lib.portal.stop(); L.lib.portal = p; L.lib.cats = { vod: null, series: null }; L.lib.seriesFromVod = false; return p;
+    await p.connect(step); S.set('conf', { ...p.conf }); if (L.lib.source) L.lib.source.stop(); L.lib.source = p; L.lib.cats = { vod: null, series: null }; return p;
   },
-  keyOf: (c) => (c.demo ? 'demo' : c.url + '|' + (c.type === 'xtream' ? c.login : c.mac)),
-  async loadChannels(step) { const p = L.lib.portal; const [g, c] = await Promise.all([p.genres(), p.channels()]); if (step) step(c.length); L.setChannels(g, c); if (c.length) setTimeout(() => L.snapshot.save(app.keyOf(S.get('conf'))), 4000); return c.length; },
+  keyOf: (c) => (c.demo ? 'demo' : c.url + '|' + c.login),
+  async loadChannels(step) { const p = L.lib.source; const [g, c] = await Promise.all([p.genres(), p.channels()]); if (step) step(c.length); L.setChannels(g, c); if (c.length) setTimeout(() => L.snapshot.save(app.keyOf(S.get('conf'))), 4000); return c.length; },
   async enter() {
-    const c = S.get('conf'); app.ready = true; document.body.classList.add('ready'); epg.startEpg(app.keyOf(c)); setTimeout(() => { if (L.lib.portal && L.lib.portal.warm) L.lib.portal.warm().catch(() => {}); }, 7000); const u = new URLSearchParams(location.search); app.go(u.get('s') || 'home');
+    const c = S.get('conf'); app.ready = true; document.body.classList.add('ready'); epg.startEpg(app.keyOf(c)); setTimeout(() => { if (L.lib.source && L.lib.source.warm) L.lib.source.warm().catch(() => {}); }, 7000); const u = new URLSearchParams(location.search); app.go(u.get('s') || 'home');
     if (settings.resumeLive && S.get('last') && L.lib.byId.get(S.get('last').ch)) playLive(L.lib.byId.get(S.get('last').ch), { genre: S.get('last').genre });
   },
-  async forget() { stop(); closeAll(); if (L.lib.portal) L.lib.portal.stop(); L.lib.portal = null; const old = S.get('conf'); if (old && !old.demo) S.set('draft', old); S.set('conf', null); app.ready = false; document.body.classList.remove('ready'); app.stack.forEach((s) => app._drop(s.scr)); app.stack = []; if (app.cur) app._drop(app.cur); app.cur = null; app.openSetup(); },
+  async forget() { stop(); closeAll(); if (L.lib.source) L.lib.source.stop(); L.lib.source = null; const old = S.get('conf'); if (old && !old.demo) S.set('draft', old); S.set('conf', null); app.ready = false; document.body.classList.remove('ready'); app.stack.forEach((s) => app._drop(s.scr)); app.stack = []; if (app.cur) app._drop(app.cur); app.cur = null; app.openSetup(); },
   openSetup(err) { app.name = 'setup'; if (app.cur) app._drop(app.cur); app.cur = new Setup({ err }); app.cur.el.classList.add('scr'); $('#screen').appendChild(app.cur.el); app.cur.active(true); },
 };
 
-function make(conf) { const p = new (conf.type === 'xtream' ? Xtream : Stalker)(conf, app.call, { insecure: settings.insecure }); if (conf.demo) p.find = async (q) => { const [v, s] = await demoFind(q); return { vod: v.map((x) => p.item('vod', x)), series: s.map((x) => p.item('series', x)) }; }; return p; }
+function make(conf) { return new Xtream(conf.demo ? { ...conf, ...DEMO } : conf, app.call, { insecure: settings.insecure }); }
 function splash(t) { let s = $('#splash'); if (t === null) { if (s) s.remove(); return; } if (!s) { s = h(`<div id="splash">${mark()}<h1>Kyma TV</h1><p></p><div class="load"><i></i></div></div>`); document.body.appendChild(s); } $('p', s).textContent = t; }
 export function mark() { return '<svg class="mark" viewBox="0 0 96 64" aria-hidden="true"><path d="M4 22 C16 4 28 4 40 18 S64 34 76 18 S90 8 92 10" /><path d="M4 42 C16 24 28 24 40 38 S64 54 76 38 S90 28 92 30"/><path d="M4 60 C16 44 28 44 40 56" class="b"/></svg>'; }
 
@@ -99,17 +98,17 @@ export async function boot() {
   $$('.ri', ui).forEach((e, i) => e.addEventListener('click', () => { if (P.full) return; app.railAt = i; app.railKey('enter'); }));
   initInput((k, e) => app.key(k, e)); splash('Ξεκινά');
   await initStore(); app.accent(); subSize(); readTv(); tick(); setInterval(tick, 15000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { onHide(); S.flush(); if (L.lib.portal && L.lib.portal.free) L.lib.portal.free(); } else { if (!app.demo) ensureService(true); onShow(); tick(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { onHide(); S.flush(); if (L.lib.source && L.lib.source.free) L.lib.source.free(); } else { if (!app.demo) ensureService(true); onShow(); tick(); } });
   window.addEventListener('beforeunload', () => S.flush());
   L.bus.on('library', () => { if (app.cur && app.cur.onLibrary) app.cur.onLibrary(); });
-  const auto = window.KYMA_DEMO || new URLSearchParams(location.search).has('demo'); let conf = S.get('conf'); if (!conf && auto) conf = { demo: true, name: 'Δείγμα' };
+  const auto = window.KYMA_DEMO || new URLSearchParams(location.search).has('demo'); let conf = S.get('conf'); if (conf && !conf.demo && !(conf.login && conf.password)) conf = null; if (!conf && auto) conf = { demo: true, name: 'Δείγμα' };
   if (!conf) { splash(null); return app.openSetup(); }
   const snap = await L.snapshot.load(app.keyOf(conf));
   try {
     splash(conf.demo ? 'Φορτώνει το δείγμα' : 'Σύνδεση με ' + (conf.name || 'τον πάροχο'));
     if (snap) {
       // Ξεκινά αμέσως με ό,τι ήταν αποθηκευμένο και ανανεώνει από πίσω.
-      app.demo = !!conf.demo; const p = make(conf); L.lib.portal = p; L.setChannels(snap.genres, snap.channels);
+      app.demo = !!conf.demo; const p = make(conf); L.lib.source = p; L.setChannels(snap.genres, snap.channels);
       await app.connect(conf); splash(null); app.enter(); app.loadChannels().catch(() => {}); return undefined;
     }
     await app.connect(conf); splash('Φορτώνει τα κανάλια'); await app.loadChannels(); splash(null); app.enter();

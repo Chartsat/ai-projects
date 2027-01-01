@@ -4,7 +4,7 @@ import { panel, toast } from './modal.js';
 import { reminders } from '../epg.js';
 import { lib } from '../library.js';
 import { playLive, playArchive, logo } from '../play.js';
-export function canReplay(p) { const c = lib.byId.get(p.ch); return !!(c && c.a && (p.id || lib.portal.byTime) && p.s < now() && p.s > now() - Math.max(24, c.a) * 3600); }
+export function canReplay(p) { const c = lib.byId.get(p.ch); return !!(c && c.a && p.s < now() && p.s > now() - Math.max(24, c.a) * 3600); }
 export async function programInfo(p, { genre } = {}) {
   const c = lib.byId.get(p.ch); const t = now(); const live = p.s <= t && p.e > t; const acts = [];
   if (live) acts.push(['live', 'Δες το τώρα', 'play']); if (canReplay(p)) acts.push(['replay', live ? 'Από την αρχή' : 'Δες την εκπομπή', 'replay']); if (p.s > t) acts.push(['bell', reminders.has(p) ? 'Ακύρωση υπενθύμισης' : 'Θύμισέ μου', 'bell'], ['chan', 'Άνοιξε το κανάλι', 'live']); if (!live && p.s < t && !canReplay(p)) acts.push(['chan', 'Άνοιξε το κανάλι', 'live']);

@@ -1,8 +1,8 @@
 {
   "name": "kyma-tv",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
-  "description": "Εφαρμογή IPTV για τηλεοράσεις Samsung με Tizen",
+  "description": "Πρόγραμμα αναπαραγωγής για τηλεοράσεις Samsung με Tizen",
   "scripts": {
     "build": "node build.mjs --min",
     "test": "node test/unit.mjs",

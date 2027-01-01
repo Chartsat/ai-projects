@@ -1,10 +1,9 @@
 # Ενεργά, απενεργοποιημένα, χειροκίνητη και αυτόματη σειρά, φίλτρο, αρίθμηση.
-src=open('test/flow.py').read().replace('asyncio.run(main())',''); exec(src)
-src2=open('test/xtream.py').read().split('async def main')[0].split("exec(src)",1)[1]; exec(src2)
+from common import *
 CN="kyma.L.visibleChannels('1').map(c=>c.n)"; GN="kyma.L.visibleGenres().map(g=>g.t)"
 async def main():
     async with async_playwright() as p:
-        down(); upx(); b,pg=await new(p); await login(pg); await keys(pg,'E'); await ready(pg); await pg.wait_for_timeout(1500); sh=lambda n: pg.screenshot(path=f'test/shots-e/{n}.png'); vis=lambda: J(pg,"[kyma.app.cur.cats.map(c=>c.t),kyma.app.cur.items.map(c=>c.n||c.t)]")
+        down(); up(); b,pg=await new(p); await login(pg); await keys(pg,'E'); await ready(pg); await pg.wait_for_timeout(1500); sh=lambda n: pg.screenshot(path=shot(f'{n}')); vis=lambda: J(pg,"[kyma.app.cur.cats.map(c=>c.t),kyma.app.cur.items.map(c=>c.n||c.t)]")
         await J(pg,"kyma.app.go('tidy')"); await pg.wait_for_timeout(600); await sh('1active'); c,i=await vis(); ok('ξεκινά στα ενεργά, σε κατηγορία',c[1]=='GR | Γενικά' and len(i)==9,[c,i])
         # απενεργοποίηση κατηγορίας και καναλιού: φεύγουν από τα ενεργά
         await keys(pg,'D W300 E W500'); c,_=await vis(); ok('η κατηγορία φεύγει από τα ενεργά','GR | Ενημέρωση' not in c and await J(pg,"kyma.app.cur.cat.t")=='GR | Σινεμά',[c,await J(pg,"kyma.app.cur.cat.t")]); await keys(pg,'U W300 R D E W400'); c,i=await vis(); ok('το κανάλι φεύγει, η εστίαση μένει','Ορίζοντας FHD' not in i and len(i)==8 and await J(pg,"kyma.app.cur.z")==3 and await J(pg,"kyma.app.cur.g2.i")==1,i)
@@ -30,5 +29,5 @@ async def main():
         # από τη λίστα καναλιών κατευθείαν σε μετακίνηση
         await J(pg,"kyma.app.go('live')"); await pg.wait_for_timeout(500); await keys(pg,'D*2 H W300'); t=[x for x in (await T(pg,'#modal')).split('\n') if x.strip()]; k=t.index('Μετακίνηση στη λίστα')-1; await keys(pg,f'D*{k} E W700'); ok('«Μετακίνηση στη λίστα» από τα κανάλια',await J(pg,"kyma.app.name==='tidy'&&!!kyma.app.cur.mv"),t); await keys(pg,'D E W300'); ok('και αποθηκεύεται',await J(pg,"kyma.app.cur.mv===null"))
         o=await J(pg,"kyma.L.visibleChannels('*').map(c=>c.id).join()"); await pg.wait_for_timeout(500); await pg.reload(); await ready(pg); await pg.wait_for_timeout(600); ok('μένει μετά από επανεκκίνηση',await J(pg,"kyma.L.visibleChannels('*').map(c=>c.id).join()")==o); ok('χωρίς σφάλματα',not pg.errs,pg.errs); await b.close(); down()
-    print(sum(R),'/',len(R))
+    done()
 asyncio.run(main())

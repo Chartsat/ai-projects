@@ -22,13 +22,13 @@ const tkey = (t) => fold(bareTitle(t)).replace(/[^a-z0-9\u0370-\u03ff\u0400-\u04
 const cache = new WeakMap();
 export function titleVersions(it) {
   let p = cache.get(it); if (p) return p; const k = tkey(it.t); const type = it.ser ? 'series' : 'vod'; if (k.length < 2) return Promise.resolve([]);
-  p = loadCats(type).then(() => lib.portal.list(it.type, { cat: '*', search: bareTitle(it.t) })).then((r) => { const seen = new Set(); const l = r.items.filter((x) => { if (it.ser) { x.type = it.type; x.ser = 1; } if (seen.has(x.id) || tkey(x.t) !== k || (x.y && it.y && Math.abs(x.y - it.y) > 1) || (!!x.ser) !== (!!it.ser) || !shown(type, x)) return false; seen.add(x.id); return true; }); return l.length > 1 && seen.has(it.id) ? l.sort((a, b) => label(b.t).r - label(a.t).r) : []; }, () => []);
+  p = loadCats(type).then(() => lib.source.list(it.type, { cat: '*', search: bareTitle(it.t) })).then((r) => { const seen = new Set(); const l = r.items.filter((x) => { if (it.ser) { x.type = it.type; x.ser = 1; } if (seen.has(x.id) || tkey(x.t) !== k || (x.y && it.y && Math.abs(x.y - it.y) > 1) || (!!x.ser) !== (!!it.ser) || !shown(type, x)) return false; seen.add(x.id); return true; }); return l.length > 1 && seen.has(it.id) ? l.sort((a, b) => label(b.t).r - label(a.t).r) : []; }, () => []);
   cache.set(it, p); return p;
 }
 /* ---------- αναλύσεις μέσα στην ίδια ροή ---------- */
 export async function streamLevels(url, h) {
   if (!/\.m3u8|extension=m3u8/i.test(url)) return { audio: false, list: [] };
-  try { return await lib.portal.call('/variants', { url, headers: h }, 9000); } catch (e) {
+  try { return await lib.source.call('/variants', { url, headers: h }, 9000); } catch (e) {
     if (e.kind !== 'service') return { audio: false, list: [] };
     return new Promise((res) => { const x = new XMLHttpRequest(); x.open('GET', url, true); x.timeout = 7000; x.onload = () => res(variants(x.responseText, x.responseURL || url)); x.onerror = x.ontimeout = () => res({ audio: false, list: [] }); x.send(); });
   }

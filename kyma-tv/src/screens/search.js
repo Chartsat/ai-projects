@@ -32,7 +32,7 @@ export class Search extends Home {
     const put = (k, l) => { if (live()) { res[k] = l; this.build(); } };
     const titles = async () => {
       await Promise.all(['vod', 'series'].map((t) => loadCats(t).catch(() => [])));
-      if (lib.portal.find) { const only = {}; ['vod', 'series'].forEach((t) => { if (visibleCats(t).length < (lib.cats[t] || []).length) only[t] = visibleCats(t).map((c) => c.id); }); const r = await lib.portal.find(q, only); ['vod', 'series'].forEach((t) => put(t, r[t].filter((i) => shown(t, i)).slice(0, 40))); } else await Promise.all(['vod', 'series'].map(async (t) => { const c = new Catalog(t, { cat: '*', search: q }); await c.more(28); put(t, c.items.filter((i) => t !== 'series' || i.ser).slice(0, 40)); }));
+      if (lib.source.find) { const only = {}; ['vod', 'series'].forEach((t) => { if (visibleCats(t).length < (lib.cats[t] || []).length) only[t] = visibleCats(t).map((c) => c.id); }); const r = await lib.source.find(q, only); ['vod', 'series'].forEach((t) => put(t, r[t].filter((i) => shown(t, i)).slice(0, 40))); } else await Promise.all(['vod', 'series'].map(async (t) => { const c = new Catalog(t, { cat: '*', search: q }); await c.more(28); put(t, c.items.filter((i) => t !== 'series' || i.ser).slice(0, 40)); }));
     };
     await Promise.all([epg.search(q, 30).then((l) => put('pr', l), () => {}), titles().catch(() => { put('vod', []); put('series', []); })]); clearTimeout(slow); if (!live()) return;
     this.status(this.rows.length === 1 ? 'Δεν βρέθηκε τίποτα για «' + esc(q) + '». Δοκίμασε λιγότερα γράμματα.' : '');

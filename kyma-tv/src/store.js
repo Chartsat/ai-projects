@@ -33,7 +33,7 @@ export const S = {
   set(k, v) { mem[k] = v; (saves[k] = saves[k] || debounce(() => put(k, mem[k]), 250))(); },
   async flush() { await Promise.all(Object.keys(saves).map((k) => put(k, mem[k]))); },
 };
-const DEF = { accent: 'fuchsia', adult: false, shift: 0, xmltv: '', epgFirst: 'portal', ua: 'auto', format: 'auto', buffer: 'auto', aspect: 'auto', audioLang: 'auto', subLang: 'el', subSize: 'm', maxH: 0, renum: false, insecure: true, autoplay: true, clock: true, resumeLive: false };
+const DEF = { accent: 'fuchsia', adult: false, shift: 0, xmltv: '', epgFirst: 'provider', ua: 'tv', format: 'auto', buffer: 'auto', aspect: 'auto', audioLang: 'auto', subLang: 'el', subSize: 'm', maxH: 0, renum: false, insecure: true, autoplay: true, clock: true, resumeLive: false };
 export const settings = new Proxy({}, {
   get(_, k) { const s = S.get('settings', {}); return k in s ? s[k] : DEF[k]; },
   set(_, k, v) { S.set('settings', { ...S.get('settings', {}), [k]: v }); return true; },

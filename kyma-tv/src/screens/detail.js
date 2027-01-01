@@ -1,7 +1,7 @@
 // Σελίδα ταινίας ή σειράς, με σεζόν και επεισόδια.
 import { $, $$, esc, h, ico, dur, mins } from '../util.js';
 import { lib, progress, favs } from '../library.js';
-import { explain } from '../stalker.js';
+import { explain } from '../errors.js';
 import { VGrid } from '../ui/grid.js';
 import { playVod } from '../play.js';
 import { itemMenu, kind } from '../ui/item.js';
@@ -12,7 +12,7 @@ import { app } from '../app.js';
 export class Detail {
   constructor({ it, cont }) {
     this.it = it; this.cont = cont; this.z = 0; this.b = 0; this.sn = 0; this.seasons = null; this.el = h(`<section class="detail ${it.ser ? 'ser' : ''}"><div class="bg">${it.img ? `<img src="${esc(it.img)}" alt="">` : ''}</div><div class="d-l"><div class="im">${it.img ? `<img src="${esc(it.img)}" alt="" onerror="this.remove()">` : ''}<span>${esc(it.t)}</span></div></div><div class="d-r"><h1>${esc(it.t)}</h1><p class="meta">${[it.y, it.g, it.dur && !it.ser ? mins(it.dur) : '', it.r ? 'IMDb ' + it.r.toFixed(1) : ''].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</p><p class="desc">${esc(it.d || 'Δεν υπάρχει περιγραφή.')}</p>${[['Σκηνοθεσία', it.dir], ['Παίζουν', it.act]].filter((x) => x[1]).map((x) => `<p class="cr"><b>${x[0]}</b> ${esc(x[1])}</p>`).join('')}<div class="row"></div><div class="d-s"></div><div class="d-e"></div></div></section>`);
-    this.vers = []; titleVersions(it).then((l) => { if (!this.dead && l.length) { this.vers = l; this.buttons(); } }); this.buttons(); if (it.ser) this.load(); else if (lib.portal.details && !it.full) lib.portal.details(it).then(() => { if (!this.dead) this.text(); }, () => {});
+    this.vers = []; titleVersions(it).then((l) => { if (!this.dead && l.length) { this.vers = l; this.buttons(); } }); this.buttons(); if (it.ser) this.load(); else if (lib.source.details && !it.full) lib.source.details(it).then(() => { if (!this.dead) this.text(); }, () => {});
   }
   destroy() { this.dead = true; }
   // Συμπληρώνει τα κείμενα όταν φτάσουν, χωρίς να πειράξει την εστίαση.
@@ -22,12 +22,12 @@ export class Detail {
   }
   async load() {
     $('.d-e', this.el).innerHTML = '<div class="say"><i class="spin"></i>Φορτώνει τα επεισόδια</div>';
-    try { this.seasons = await lib.portal.seasons(this.it); if (!this.seasons.length) throw new Error('Ο πάροχος δεν έδωσε επεισόδια γι’ αυτή τη σειρά.'); } catch (e) { if (!this.dead) $('.d-e', this.el).innerHTML = `<div class="say">${esc(/^Ο πάροχος/.test(e.message) ? e.message : explain(e))}</div>`; return; }
-    if (this.dead) return; if (lib.portal.details) this.text(); const last = this.last(); if (last) { const i = this.seasons.findIndex((s) => s.s === last.s); if (i >= 0) this.sn = i; } await this.season(this.sn, last && last.ep && last.ep.n); this.buttons();
+    try { this.seasons = await lib.source.seasons(this.it); if (!this.seasons.length) throw new Error('Ο πάροχος δεν έδωσε επεισόδια γι’ αυτή τη σειρά.'); } catch (e) { if (!this.dead) $('.d-e', this.el).innerHTML = `<div class="say">${esc(/^Ο πάροχος/.test(e.message) ? e.message : explain(e))}</div>`; return; }
+    if (this.dead) return; if (lib.source.details) this.text(); const last = this.last(); if (last) { const i = this.seasons.findIndex((s) => s.s === last.s); if (i >= 0) this.sn = i; } await this.season(this.sn, last && last.ep && last.ep.n); this.buttons();
   }
   last() { if (this.cont && this.cont.ep) return this.cont; return progress.recent().find((x) => x.it.id === this.it.id && x.it.type === this.it.type && x.ep) || null; }
   async season(i, ep) {
-    this.sn = i; const s = this.seasons[i]; this.tabs(); const box = $('.d-e', this.el); if (!s.eps) { box.innerHTML = '<div class="say"><i class="spin"></i>Φορτώνει τα επεισόδια</div>'; try { await lib.portal.episodes(s); } catch (e) { box.innerHTML = `<div class="say">${esc(explain(e))}</div>`; return; } if (this.dead || this.sn !== i) return; }
+    this.sn = i; const s = this.seasons[i]; this.tabs(); const box = $('.d-e', this.el); if (!s.eps) { box.innerHTML = '<div class="say"><i class="spin"></i>Φορτώνει τα επεισόδια</div>'; try { await lib.source.episodes(s); } catch (e) { box.innerHTML = `<div class="say">${esc(explain(e))}</div>`; return; } if (this.dead || this.sn !== i) return; }
     this.g = new VGrid({ height: 404, itemH: 76, gapY: 6, cls: 'eps', render: (n) => { const e = s.eps[n]; const p = progress.get(progress.key(this.it, e, s.s)); return `<em>${e.n}</em><span>${esc(e.t)}</span>${p && p.done ? ico('check', 'seen') : p && p.pos ? `<small>${dur(p.pos)}</small><div class="bar"><i style="width:${(p.pos / (p.dur || 1)) * 100}%"></i></div>` : ''}`; }, onClaim: () => { this.z = 2; this.active(true); }, onPick: () => this.key('enter') });
     box.innerHTML = ''; box.appendChild(this.g.el); this.g.set(s.eps.length, ep ? Math.max(0, s.eps.findIndex((e) => e.n === ep)) : 0); this.active(this.on);
   }
@@ -45,8 +45,8 @@ export class Detail {
     const it = this.it; if (a === 'fav') { toast(favs.toggle(kind(it), it) ? 'Μπήκε στα αγαπημένα' : 'Βγήκε από τα αγαπημένα', { icon: 'star' }); this.buttons(); return; } if (a === 'hide') { const v = await itemMenu(it); if (v === 'hide') app.back(); else this.buttons(); return; }
     if (a === 'vers') { const x = await menu({ title: 'Ανάλυση και έκδοση', items: this.vers.map((v) => ({ t: label(v.t).t, sub: v.t, v, on: v.id === it.id })) }); if (x && x.id !== it.id) app.swap('detail', { it: x }); return; }
     if (!it.ser) { const p = progress.get(progress.key(it)); playVod(it, { start: a === 'cont' && p ? p.pos : 0 }); return; }
-    const l = this.last(); if (a === 'first') { const s = this.seasons[this.sn]; this.play(s, s.eps[0], 0); return; } const s = this.seasons.find((x) => x.s === l.s) || this.seasons[this.sn]; const eps = await lib.portal.episodes(s); const i = eps.findIndex((e) => e.n === l.ep.n); if (a === 'cont') { this.play(s, eps[Math.max(0, i)], l.pos); return; }
-    if (eps[i + 1]) this.play(s, eps[i + 1], 0); else { const s2 = this.seasons[this.seasons.indexOf(s) + 1]; if (s2) { const e2 = await lib.portal.episodes(s2); this.play(s2, e2[0], 0); } else toast('Δεν υπάρχει άλλο επεισόδιο'); }
+    const l = this.last(); if (a === 'first') { const s = this.seasons[this.sn]; this.play(s, s.eps[0], 0); return; } const s = this.seasons.find((x) => x.s === l.s) || this.seasons[this.sn]; const eps = await lib.source.episodes(s); const i = eps.findIndex((e) => e.n === l.ep.n); if (a === 'cont') { this.play(s, eps[Math.max(0, i)], l.pos); return; }
+    if (eps[i + 1]) this.play(s, eps[i + 1], 0); else { const s2 = this.seasons[this.seasons.indexOf(s) + 1]; if (s2) { const e2 = await lib.source.episodes(s2); this.play(s2, e2[0], 0); } else toast('Δεν υπάρχει άλλο επεισόδιο'); }
   }
   key(k) {
     const many = this.seasons && this.seasons.length > 1;

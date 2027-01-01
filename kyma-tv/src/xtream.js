@@ -1,6 +1,6 @@
-// Σύνδεση με Host, Username και Password. Δίνει στην εφαρμογή τις ίδιες λειτουργίες με το Stalker.
+// Σύνδεση με Host, Username και Password (Xtream Codes API).
 import { Pool, now, pad } from './util.js';
-import { PortalError } from './stalker.js';
+import { SourceError } from './errors.js';
 import { xc, parseXtream, forget } from './shared/xc.js';
 import { nameKeys } from './shared/match.js';
 
@@ -10,7 +10,7 @@ const SAY = {
   network: 'Δεν βρέθηκε ο διακομιστής. Έλεγξε το Host και τη σύνδεση της τηλεόρασης στο internet.',
   timeout: 'Ο διακομιστής άργησε να απαντήσει. Δοκίμασε ξανά σε λίγο.', reply: 'Ο διακομιστής έστειλε απάντηση που δεν διαβάζεται. Δοκίμασε ξανά σε λίγο.',
 };
-const wrap = (e) => (e instanceof PortalError || !SAY[e.kind] ? e : new PortalError(e.kind, SAY[e.kind]));
+const wrap = (e) => (e instanceof SourceError || !SAY[e.kind] ? e : new SourceError(e.kind, SAY[e.kind]));
 function pageJson(url, timeout) {
   return new Promise((res, rej) => {
     const bad = (k) => { const e = new Error(k); e.kind = k; rej(e); }; const x = new XMLHttpRequest(); x.open('GET', url, true); x.timeout = timeout || 20000;
@@ -20,7 +20,7 @@ function pageJson(url, timeout) {
 let noService = false; // η υπηρεσία δεν ξεκίνησε: όλα γίνονται από τη σελίδα
 
 export class Xtream {
-  constructor(conf, call, opt = {}) { this.conf = { ...conf }; this.call = call; this.insecure = opt.insecure; this.account = {}; this.pool = new Pool(5); this.playing = false; this.token = ''; this.kind = 'xtream'; this.byTime = true; this.fmt = conf.fmt || ''; this.formats = conf.formats || []; this.tables = new Map(); }
+  constructor(conf, call, opt = {}) { this.conf = { ...conf }; this.call = call; this.insecure = opt.insecure; this.account = {}; this.pool = new Pool(5); this.playing = false; this.fmt = conf.fmt || ''; this.formats = conf.formats || []; this.tables = new Map(); }
   get base() { return this.conf.endpoint; }
   async raw(op, o = {}, base) {
     const b = { base: base || this.conf.endpoint, user: this.conf.login, pass: this.conf.password, op, ua: navigator.userAgent, insecure: this.insecure, ...o };
@@ -29,21 +29,21 @@ export class Xtream {
   }
   ask(op, o, front) { return this.pool.add(() => this.raw(op, o), front).catch((e) => { throw wrap(e); }); }
   async connect(step = () => {}) {
-    noService = false; const u = parseXtream(this.conf.url); if (!u) throw new PortalError('bad-url', 'Η διεύθυνση στο Host δεν είναι σωστή.');
+    noService = false; const u = parseXtream(this.conf.url); if (!u) throw new SourceError('bad-url', 'Η διεύθυνση στο Host δεν είναι σωστή.');
     const list = [u.base]; const other = u.base.replace(/^http(s?):/, (m, s) => (s ? 'http:' : 'https:')); if (!u.typed || this.conf.endpoint === other) list.push(other); if (this.conf.endpoint && list.includes(this.conf.endpoint)) list.sort((a) => (a === this.conf.endpoint ? -1 : 1));
     let best = null;
     for (let i = 0; i < list.length; i++) {
       step({ at: i + 1, of: list.length, url: list[i] });
       try {
         const r = await this.raw('login', {}, list[i]); this.conf.endpoint = list[i]; this.adopt(r); return this.conf;
-      } catch (e) { if (e instanceof PortalError || ['auth', 'tls'].includes(e.kind)) throw wrap(e); if (!best || best.kind === 'network') best = e; }
+      } catch (e) { if (e instanceof SourceError || ['auth', 'tls'].includes(e.kind)) throw wrap(e); if (!best || best.kind === 'network') best = e; }
     }
     throw wrap(best);
   }
   adopt(r) {
     const end = r.exp ? new Date(r.exp * 1000) : null; const day = end ? end.getDate() + '/' + (end.getMonth() + 1) + '/' + end.getFullYear() : '';
-    if (/expired/i.test(r.status) || (end && r.exp < now())) throw new PortalError('blocked', 'Η συνδρομή έληξε' + (day ? ' στις ' + day : '') + '. Ανανέωσέ την στον πάροχο.');
-    if (/banned|disabled/i.test(r.status)) throw new PortalError('blocked', 'Ο πάροχος έχει απενεργοποιήσει αυτόν τον λογαριασμό.');
+    if (/expired/i.test(r.status) || (end && r.exp < now())) throw new SourceError('blocked', 'Η συνδρομή έληξε' + (day ? ' στις ' + day : '') + '. Ανανέωσέ την στον πάροχο.');
+    if (/banned|disabled/i.test(r.status)) throw new SourceError('blocked', 'Ο πάροχος έχει απενεργοποιήσει αυτόν τον λογαριασμό.');
     this.single = r.max === 1; this.account = { end: day || 'Χωρίς λήξη', cons: r.max ? r.max + ' ταυτόχρον' + (r.max === 1 ? 'η σύνδεση' : 'ες συνδέσεις') : '' };
     this.formats = r.formats.filter((f) => f === 'ts' || f === 'm3u8'); this.conf.formats = this.formats; this.zone = r.zone;
     const t = Date.parse(r.nowText.replace(' ', 'T') + 'Z') / 1000; this.offset = r.nowStamp && t ? Math.round((t - r.nowStamp) / 900) * 900 : 0;

@@ -1,5 +1,5 @@
 # Προσομοίωση του περιβάλλοντος Tizen: AVPlay με αυστηρό έλεγχο καταστάσεων και εκκίνηση υπηρεσίας.
-src=open('test/flow.py').read().replace('asyncio.run(main())',''); exec(src)
+from common import *
 SIM="""
 window.__log=[];window.__launch=[];
 window.tizen={systeminfo:{getCapability:()=>'%VER%'},tvinputdevice:{registerKey:k=>{if(k==='Guide')throw new Error('no key')}},ApplicationControl:function(o){this.o=o},
@@ -16,20 +16,20 @@ TZ={'B':10009}
 async def m():
     async with async_playwright() as p:
         for ver in ('8.0','9.0'):
-            down(); up(); os.kill(int(open('/tmp/svc.pid').read()),signal.SIGTERM); time.sleep(.3); srv=[]
+            down(); up(svc=False); srv=[]
             async def start():
                 if not srv: srv.append(subprocess.Popen(['node','dist/app/service/index.js'],env={**os.environ,'KYMA_DEV':'1'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
             b=await p.chromium.launch(executable_path='/usr/bin/google-chrome'); c=await b.new_context(viewport={'width':1920,'height':1080}); pg=await c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)+(e.stack or '')[:300]))
             await pg.expose_function('startSvc',start); await pg.add_init_script(SIM.replace('%VER%',ver)); 
             if ver=='9.0': await pg.add_init_script("new MutationObserver((m,o)=>{if(!document.head)return;o.disconnect();const s=document.createElement('script');s.type='importmap';s.textContent=JSON.stringify({imports:{'wrt:service':'data:text/javascript,'+encodeURIComponent('export class Service{constructor(i){this.i=i}start(){__launch.push(\"wrt \"+this.i);return startSvc()}}')}});document.head.prepend(s)}).observe(document,{childList:true,subtree:true})")
             await pg.goto(URL); await pg.wait_for_timeout(600)
-            await setup(pg); await keys(pg,'D W100 E'); await pg.wait_for_timeout(7000 if ver=='9.0' else 3500)
+            await login(pg); await keys(pg,'E'); await pg.wait_for_timeout(7000 if ver=='9.0' else 3500)
             inn=await T(pg,'#screen'); ok(ver+' ξεκινά την υπηρεσία και συνδέεται','Δες το τώρα' in inn,inn[:200]); print('   ',await J(pg,"__launch"))
-            await keys(pg,'E W900'); lg=await J(pg,"__log"); ok(ver+' παίζει με AVPlay', 'play@READY' in lg and any(x.startswith('USER_AGENT=') for x in lg), lg[-12:]); await pg.wait_for_timeout(400)
+            await keys(pg,'E W900'); lg=await J(pg,"__log"); ok(ver+' παίζει με AVPlay', 'play@READY' in lg and any(x.startswith('ADAPTIVE_INFO=') for x in lg), lg[-12:]); await pg.wait_for_timeout(400)
             ok(ver+' υπότιτλοι στην οθόνη','Γεια' in await T(pg,'#subs'),await T(pg,'#subs'))
             await keys(pg,'R W300'); t=await T(pg,'#modal'); ok(ver+' μενού ήχου','Ελληνικά, AAC' in t,t); await keys(pg,'E W300 D E W300'); ok(ver+' αλλάζει ήχο','track AUDIO2' in await J(pg,"__log"))
             await J(pg,"window.__fail=2"); await keys(pg,'D W4500'); lg=await J(pg,"__log"); ok(ver+' ξαναδοκιμάζει μόνο του', lg[-1]!='x' and await J(pg,"!document.querySelector('#pui').classList.contains('err')&&!document.querySelector('#pui').classList.contains('buffering')"), lg[-15:])
             await pg.evaluate("()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"); await pg.wait_for_timeout(300); n=len(await J(pg,"__log")); await pg.evaluate("()=>{Object.defineProperty(document,'hidden',{value:false,configurable:true});document.dispatchEvent(new Event('visibilitychange'))}"); await pg.wait_for_timeout(1500); ok(ver+' επιστρέφει μετά από άλλη εφαρμογή','play@READY' in (await J(pg,"__log"))[n:])
             await pg.evaluate("()=>document.dispatchEvent(Object.assign(new KeyboardEvent('keydown',{bubbles:true}),{}))"); bad=[x for x in await J(pg,"__log") if x.startswith('BAD') and 'stop in' not in x and 'close in' not in x]; ok(ver+' καμία κλήση σε λάθος κατάσταση',not bad,bad); ok(ver+' χωρίς σφάλματα',not errs,errs); await b.close(); [s.terminate() for s in srv]
-        down(); print(sum(R),'/',len(R))
+        down(); done()
 asyncio.run(m())
