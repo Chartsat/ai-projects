@@ -6,6 +6,7 @@
 |---|---|---|
 | [Τι μένει](ti-menei) | Μισθός, έξοδα, δόσεις, πληρωμές και κοινά έξοδα παρέας, για Android και browser | Claude (Anthropic) |
 | [Kyma TV](kyma-tv) | Player για τηλεοράσεις Samsung: λίστες M3U και Xtream, πρόγραμμα με replay, τακτοποίηση, σε 8 γλώσσες | Claude (Anthropic) |
+| [Kyma TV για Android](kyma-tv-android) | Το ίδιο για κουτιά Android TV, όπως τα Xiaomi TV Box S: δική του native εφαρμογή, με τους αποκωδικοποιητές του κουτιού | Claude (Anthropic) |
 
 Κάθε έργο έχει τον δικό του φάκελο, με οδηγίες μέσα.
 

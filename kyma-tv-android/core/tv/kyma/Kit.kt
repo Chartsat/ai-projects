@@ -50,7 +50,7 @@ object Art {
         val p = u.split(":", limit = 4); val i = p[2].toInt(); val t = p[3]; val c = PAL[i % PAL.size]
         if (p[1] == "logo") { val k = minOf(w / 240, h / 136); val s = minOf(64f, 390f / t.length) * k; val a = x + if (mode == 3) 0f else (w - 240 * k) / 2; val cx = if (mode == 3) a else a + 120 * k; g.text(t, cx, y + h / 2, s, if (i % 3 != 0) c[2] else c[1], 700, align = if (mode == 3) 0 else 1); if (i % 2 == 1) g.rect(if (mode == 3) a else a + 20 * k, y + h / 2 + s * .75f, minOf(200 * k, g.width(t, s, 700)), 6 * k, c[1]); return true }
         // Αφίσα: ένας μεγάλος κύκλος, λόφοι σε στρώσεις και ο τίτλος.
-        val ph = if (mode == 2) w * 1.5f else h; val top = if (mode == 2) y - w * .24f else y
+        val ph = if (mode == 2) w * 1.5f else h; val top = if (mode == 2) y - w * .45f else y
         g.clip(x, y, w, h) { g.rect(x, y, w, h, c[0]); val d = w * (.32f + (i * 37 % 30) / 100f); val sx = x + w * ((i * 53 % 60) / 100f); val sy = top + ph * (.12f + (i * 29 % 20) / 100f); g.rect(sx, sy, d, d, c[1], d / 2); for (n in 0..2) { val hw = w * (1.1f + n * .2f); val hx = x + w * ((i * (17 + n * 11) % 70) / 100f - .5f); val hy = top + ph * (.42f + n * .1f); g.rect(hx, hy, hw, hw, mix(c[0], c[1], .55f - n * .2f), hw / 2) }; g.grad(x, top + ph * .5f, w, ph * .36f, C.a(c[0], 0f), c[0], true); g.rect(x, top + ph * .86f, w, ph * .2f, c[0])
             if (mode != 2) { val fs = w * .115f; val l = g.wrap(t, fs, 700, w * .86f, 3); for ((n, s) in l.withIndex()) g.text(s, x + w * .075f, top + ph * .955f - fs * 1.1f * (l.size - 1 - n) - fs * .35f, fs, c[2], 700) } }; return true
     }

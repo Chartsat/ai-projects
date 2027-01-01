@@ -27,5 +27,8 @@
  "The server was not found. Check the address and the device’s internet connection.": "No se encontró el servidor. Revisa la dirección y la conexión a internet del dispositivo.",
  "The server was not found. Check the host and the device’s internet connection.": "No se encontró el servidor. Revisa el host y la conexión a internet del dispositivo.",
  "The server was not found. Check the link and the device’s internet connection.": "No se encontró el servidor. Revisa el enlace y la conexión a internet del dispositivo.",
- "Zoom in, without black bars": "Ampliar, sin bandas negras"
+ "Zoom in, without black bars": "Ampliar, sin bandas negras",
+ "Send Dolby and DTS to the TV untouched": "Enviar Dolby y DTS al televisor sin cambios",
+ "Best for a soundbar or receiver. If some channels or movies have no sound, turn it off and the device decodes them itself.": "Lo mejor para una barra de sonido o un receptor. Si algunos canales o películas no tienen sonido, desactívalo y el dispositivo los decodifica.",
+ "Drawing time": "Tiempo de dibujo"
 }

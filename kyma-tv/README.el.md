@@ -4,6 +4,8 @@ Player IPTV για τηλεοράσεις Samsung με Tizen. Του δίνει�
 
 [English](README.md)
 
+Υπάρχει και [έκδοση για κουτιά Android TV](../kyma-tv-android).
+
 > **Φτιαγμένο με AI.** Τον κώδικα, τον σχεδιασμό και τις δοκιμές τα έγραψε το Claude της Anthropic, με ιδέες και οδηγίες του [Chartsat](https://github.com/Chartsat).
 
 ![Αρχική, πρόγραμμα, ταινίες και τακτοποίηση, με επινοημένα κανάλια και τίτλους](docs/othones.png)

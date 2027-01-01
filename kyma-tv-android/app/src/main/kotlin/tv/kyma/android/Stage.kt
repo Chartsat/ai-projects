@@ -15,12 +15,13 @@ import tv.kyma.*
     var k = 1f; private set; var dx = 0f; private set; var dy = 0f; private set; private val pen = Pen(this); private lateinit var c: Canvas; private var blind = false
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG); private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }; private val round = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }; private val shade = Paint(); private val pic = Paint(Paint.FILTER_BITMAP_FLAG)
     private val fonts = HashMap<Int, Paint>(); private fun font(w: Int) = fonts.getOrPut(w) { Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { typeface = a.type(w); hinting = Paint.HINTING_OFF } }
-    var frames = 0; var slow = 0; var worst = 0L
+    private var frames = 0; private var slow = 0; private var worst = 0L; private var total = 0L
+    fun pace() = if (frames == 0) "–" else "%.1f ms, %d%% > 12 ms, max %d ms".format(java.util.Locale.ROOT, total / 1e6 / frames, slow * 100 / frames, worst / 1000000)
     init { isFocusable = true; isFocusableInTouchMode = true; if (android.os.Build.VERSION.SDK_INT >= 26) defaultFocusHighlightEnabled = false }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { k = minOf(w / 1920f, h / 1080f); dx = (w - 1920 * k) / 2; dy = (h - 1080 * k) / 2; Pictures.scale = k }
     override fun onDraw(canvas: Canvas) {
         val t = System.nanoTime(); Motion.time = a.uptime().toDouble(); Motion.busy = false; c = canvas; Pictures.frame++; val s = canvas.save(); canvas.translate(dx, dy); canvas.scale(k, k); App.draw(pen); canvas.restoreToCount(s); if (dx > 0 && !Play.full) { canvas.drawRect(0f, 0f, dx, height.toFloat(), black); canvas.drawRect(width - dx, 0f, width.toFloat(), height.toFloat(), black) }; if (Motion.busy) postInvalidateOnAnimation()
-        val d = System.nanoTime() - t; frames++; if (d > 12_000_000) slow++; if (d > worst) worst = d
+        val d = System.nanoTime() - t; frames++; total += d; if (d > 12_000_000) slow++; if (d > worst) worst = d
     }
     private val black = Paint().apply { color = C.b }
     @SuppressLint("ClickableViewAccessibility") override fun onTouchEvent(e: MotionEvent): Boolean { if (e.action == MotionEvent.ACTION_UP) { blind = true; try { App.tap(this, (e.x - dx) / k, (e.y - dy) / k) } finally { blind = false } }; return true }

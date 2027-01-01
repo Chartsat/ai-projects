@@ -19,6 +19,11 @@ interface Engine {
 }
 fun quality(w: Int, h: Int) = if (h == 0) "" else if (w >= 7000) "8K" else if (w >= 3200) "4K" else if (w >= 1800 || h >= 1000) "1080p" else if (w >= 1200) "720p" else "${h}p"
 
+// Το καλύτερο Hz για τόσα καρέ: ακέραιο πολλαπλάσιο, όσο πιο ακριβές γίνεται, έως 60 αν υπάρχει.
+fun pickRate(fps: Float, rates: List<Float>, now: Float): Int {
+    var best = -1; var score = 1e9f; for ((i, r) in rates.withIndex()) { val n = Math.round(r / fps); if (n < 1) continue; val off = Math.abs(r / fps - n) / n; if (off > .0025f) continue; val s = off * 1000 + (if (r > 61f) 2f else 0f) + (if (r < 47f && fps > 24.5f) 1f else 0f) + (if (n > 1 && fps < 24.5f) .6f else 0f) + if (Math.abs(r - now) < .005f) -.3f else 0f; if (s < score) { score = s; best = i } }; return best
+}
+
 /* ---------- ονόματα για ήχο και υπότιτλους ---------- */
 private val LETTERS = Regex("[^\\p{L}]+"); private var langWords: Map<String, String>? = null; private val CODES = listOf("el", "en", "de", "es", "fr", "it", "pt", "tr", "nl", "pl", "ro", "bg", "sq", "sr", "hr", "bs", "sl", "mk", "hu", "cs", "sk", "sv", "no", "da", "fi", "is", "et", "lv", "lt", "ru", "uk", "ar", "he", "fa", "hi", "zh", "ja", "ko", "vi", "th", "id", "ms", "ca", "eu", "gl")
 private fun langWords(): Map<String, String> = langWords ?: HashMap<String, String>().also { m -> for (c in CODES) for (l in listOf("en", c, "el")) { val w = fold(java.util.Locale(c).getDisplayLanguage(java.util.Locale(l))); if (w.length > 3 && w !in m) m[w] = c }; m["ελληνικοι"] = "el"; m["αγγλικοι"] = "en"; langWords = m }

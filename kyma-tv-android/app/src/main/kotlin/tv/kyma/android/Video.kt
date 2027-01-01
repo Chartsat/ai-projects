@@ -45,13 +45,9 @@ class Rate(private val a: Main) {
     fun describe(): String = try { val m = display.mode; val l = display.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }.map { show(it.refreshRate) }.distinct(); "${m.physicalWidth}×${m.physicalHeight}, ${show(m.refreshRate)} Hz" + (if (l.size > 1) " (${l.joinToString(", ")})" else "") + hdr() } catch (e: Exception) { "–" }
     private fun hdr(): String = if (Build.VERSION.SDK_INT < 24) "" else try { @Suppress("DEPRECATION") display.hdrCapabilities?.supportedHdrTypes?.map { when (it) { 1 -> "Dolby Vision"; 2 -> "HDR10"; 3 -> "HLG"; 4 -> "HDR10+"; else -> "" } }?.filter { it.isNotEmpty() }?.joinToString("") { ", $it" } ?: "" } catch (e: Exception) { "" }
     private fun show(f: Float) = if (Math.abs(f - Math.round(f)) < .005f) "${Math.round(f)}" else "%.2f".format(java.util.Locale.ROOT, f)
-    // Το καλύτερο Hz για τόσα καρέ: ακέραιο πολλαπλάσιο, όσο πιο ακριβές γίνεται, έως 60 αν υπάρχει.
-    fun pick(fps: Float, rates: List<Float>, now: Float): Int {
-        var best = -1; var score = 1e9f; for ((i, r) in rates.withIndex()) { val n = Math.round(r / fps); if (n < 1) continue; val off = Math.abs(r / fps - n) / n; if (off > .0025f) continue; val s = off * 1000 + (if (r > 61f) 2f else 0f) + (if (r < 47f && fps > 24.5f) 1f else 0f) + (if (n > 1 && fps < 24.5f) .6f else 0f) + if (Math.abs(r - now) < .005f) -.3f else 0f; if (s < score) { score = s; best = i } }; return best
-    }
     // Επιστρέφει true αν η οθόνη θα αλλάξει, δηλαδή αν θα σβήσει για μια στιγμή.
     fun match(fps: Float): Boolean {
-        if (!Settings.b("match") || fps < 10) return false; return try { val m = display.mode; val l = display.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }; val i = pick(fps, l.map { it.refreshRate }, m.refreshRate); last = "${show(fps)} fps"; if (i < 0 || l[i].modeId == m.modeId) { if (i >= 0 && want != 0) set(m.modeId); false } else { set(l[i].modeId); last += " → ${show(l[i].refreshRate)} Hz"; true } } catch (e: Exception) { false }
+        if (!Settings.b("match") || fps < 10) return false; return try { val m = display.mode; val l = display.supportedModes.filter { it.physicalWidth == m.physicalWidth && it.physicalHeight == m.physicalHeight }; val i = pickRate(fps, l.map { it.refreshRate }, m.refreshRate); last = "${show(fps)} fps"; if (i < 0 || l[i].modeId == m.modeId) { if (i >= 0 && want != 0) set(m.modeId); false } else { set(l[i].modeId); last += " → ${show(l[i].refreshRate)} Hz"; true } } catch (e: Exception) { false }
     }
     private fun set(id: Int) { want = id; val p = a.window.attributes; if (p.preferredDisplayModeId != id) { p.preferredDisplayModeId = id; a.window.attributes = p } }
     // Στα μενού τα 50 Hz είναι εντάξει και δεν ξανασβήνει η οθόνη σε κάθε αλλαγή. Τα 24 όμως φαίνονται αργά.

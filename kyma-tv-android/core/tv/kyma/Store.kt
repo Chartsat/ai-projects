@@ -16,7 +16,7 @@ object Store {
     @Synchronized fun flush() { val l = synchronized(dirty) { dirty.toList().also { dirty.clear() } }; for (k in l) try { val f = File(dir!!, "$k.json"); val v = mem[k]; if (v == null) f.delete() else { val t = File(dir!!, "$k.tmp"); t.writeText(Json.write(v)); t.renameTo(f) } } catch (e: Exception) { } }
 }
 object Settings {
-    private val def = mapOf<String, Any>("accent" to "fuchsia", "adult" to false, "shift" to 0, "xmltv" to "", "epgFirst" to "provider", "epgEvery" to 24, "format" to "auto", "buffer" to 0, "aspect" to "auto", "audioLang" to "auto", "subLang" to "auto", "lang" to "auto", "hours" to "auto", "subSize" to "m", "maxH" to 0, "renum" to false, "insecure" to true, "autoplay" to true, "resumeLive" to false, "match" to true, "tunnel" to false, "engine" to "auto")
+    private val def = mapOf<String, Any>("accent" to "fuchsia", "adult" to false, "shift" to 0, "xmltv" to "", "epgFirst" to "provider", "epgEvery" to 24, "format" to "auto", "buffer" to 0, "aspect" to "auto", "audioLang" to "auto", "subLang" to "auto", "lang" to "auto", "hours" to "auto", "subSize" to "m", "maxH" to 0, "renum" to false, "insecure" to true, "autoplay" to true, "resumeLive" to false, "match" to true, "tunnel" to false, "pass" to true, "engine" to "auto")
     private fun v(k: String): Any = Store.obj("settings")[k] ?: def[k]!!
     fun s(k: String) = v(k).toString(); fun b(k: String) = v(k) as? Boolean ?: false; fun i(k: String) = num(v(k)).toInt()
     fun set(k: String, x: Any) = Store.set("settings", Store.obj("settings") + (k to x))

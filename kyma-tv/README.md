@@ -4,6 +4,8 @@ An IPTV player for Samsung TVs (Tizen). You give it an M3U playlist or an Xtream
 
 [Ελληνικά](README.el.md)
 
+There is also a [version for Android TV boxes](../kyma-tv-android).
+
 > **Made with AI.** The code, design and tests were written by Claude (Anthropic), with ideas and direction from [Chartsat](https://github.com/Chartsat).
 
 ![Home, TV guide, movies and the Organize screen, with invented channels and titles](docs/screens.png)

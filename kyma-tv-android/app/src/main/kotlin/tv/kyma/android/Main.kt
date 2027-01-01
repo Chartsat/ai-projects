@@ -41,7 +41,7 @@ class Main : Activity(), Host {
         stage.requestFocus()
     }
     override fun onStart() { super.onStart(); if (!visible) { visible = true; if (waiting) { waiting = false; App.shown() } } }
-    override fun onStop() { visible = false; waiting = true; App.hide(); rate.restore(); super.onStop() }
+    override fun onStop() { visible = false; waiting = true; log("drawing ${stage.pace()}"); App.hide(); rate.restore(); super.onStop() }
     override fun onDestroy() { if (isFinishing) { Store.flush(); if (live === this) { Play.stop(); Play.detach(); booted = false } }; video.release(); super.onDestroy() }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= TRIM_MEMORY_RUNNING_LOW) Pictures.trim(); if (level >= TRIM_MEMORY_RUNNING_CRITICAL && level != TRIM_MEMORY_UI_HIDDEN) App.lowMemory() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); full(); stage.invalidate() }
@@ -92,7 +92,7 @@ class Main : Activity(), Host {
     override fun exit() { finish() }
     override fun log(s: String) { android.util.Log.i("Kyma", s) }
     override fun device(): List<Pair<String, String>> {
-        val m = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager; val i = ActivityManager.MemoryInfo(); m.getMemoryInfo(i); val out = arrayListOf("Device" to "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})", "Android" to "${Build.VERSION.RELEASE}, ${Build.SUPPORTED_ABIS.firstOrNull()}", "Memory" to "${nf(Math.round(i.totalMem / 1e8) / 10.0)} GB, ${m.largeMemoryClass} MB", "Screen" to rate.describe(), "Video decoders" to decoders(), "Sound over HDMI" to Sound.describe(this)); Crash.last(this)?.let { out.add("Last crash" to it) }; return out
+        val m = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager; val i = ActivityManager.MemoryInfo(); m.getMemoryInfo(i); val out = arrayListOf("Device" to "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})", "Android" to "${Build.VERSION.RELEASE}, ${Build.SUPPORTED_ABIS.firstOrNull()}", "Memory" to "${nf(Math.round(i.totalMem / 1e8) / 10.0)} GB, ${m.largeMemoryClass} MB", "Screen" to rate.describe(), "Drawing time" to stage.pace(), "Video decoders" to decoders(), "Sound over HDMI" to Sound.describe(this)); Crash.last(this)?.let { out.add("Last crash" to it) }; return out
     }
     // Ποιες μορφές αποκωδικοποιεί η ίδια η συσκευή, χωρίς τον επεξεργαστή.
     private fun decoders(): String = codecs ?: try { val l = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder && !soft(it.name) }.flatMap { it.supportedTypes.toList() }.map { it.lowercase() }.toSet(); listOf("video/avc" to "H.264", "video/hevc" to "HEVC", "video/av01" to "AV1", "video/x-vnd.on2.vp9" to "VP9", "video/mpeg2" to "MPEG-2", "video/dolby-vision" to "Dolby Vision").filter { it.first in l }.joinToString(", ") { it.second }.ifEmpty { "–" } } catch (e: Exception) { "–" }.also { codecs = it }

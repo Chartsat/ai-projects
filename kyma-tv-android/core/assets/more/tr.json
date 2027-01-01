@@ -27,5 +27,8 @@
  "The server was not found. Check the address and the device’s internet connection.": "Sunucu bulunamadı. Adresi ve cihazın internet bağlantısını kontrol et.",
  "The server was not found. Check the host and the device’s internet connection.": "Sunucu bulunamadı. Host’u ve cihazın internet bağlantısını kontrol et.",
  "The server was not found. Check the link and the device’s internet connection.": "Sunucu bulunamadı. Bağlantıyı ve cihazın internet bağlantısını kontrol et.",
- "Zoom in, without black bars": "Yakınlaştır, siyah bantlar olmadan"
+ "Zoom in, without black bars": "Yakınlaştır, siyah bantlar olmadan",
+ "Send Dolby and DTS to the TV untouched": "Dolby ve DTS’i televizyona olduğu gibi gönder",
+ "Best for a soundbar or receiver. If some channels or movies have no sound, turn it off and the device decodes them itself.": "Ses çubuğu veya amfi için en iyisi. Bazı kanal ya da filmlerde ses yoksa kapat; cihaz kendisi çözer.",
+ "Drawing time": "Çizim süresi"
 }
