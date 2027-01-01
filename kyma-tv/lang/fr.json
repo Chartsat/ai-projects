@@ -210,7 +210,6 @@
  "No reply": "Pas de réponse",
  "None": "Aucune",
  "Per channel only": "Par chaîne uniquement",
- "Updated at {time}": "Mis à jour à {time}",
  "Not yet": "Pas encore",
  "XMLTV source": "Source XMLTV",
  "Fills in channels the provider gives no guide for. Accepts .xml and .xml.gz. Channel names are matched automatically.": "Complète les chaînes sans guide du fournisseur. Accepte .xml et .xml.gz. Les noms des chaînes sont associés automatiquement.",
@@ -428,5 +427,19 @@
  "Season {n}": "Saison {n}",
  "Extras": "Bonus",
  "{n} connection at a time": "{n} connexion à la fois",
- "{n} connections at a time": "{n} connexions à la fois"
+ "{n} connections at a time": "{n} connexions à la fois",
+ "Last update": "Dernière mise à jour",
+ "No reply, showing the guide from {time}": "Pas de réponse, guide affiché : {time}",
+ "Stored until": "Enregistré jusqu’à",
+ "Update the guide": "Mettre à jour le guide",
+ "In between, the stored guide is shown, so it appears at once. If it runs out sooner, it is updated sooner.": "Entre-temps, le guide enregistré s’affiche, donc tout de suite. S’il se termine plus tôt, il est mis à jour plus tôt.",
+ "With “Refresh now”": "Avec « Actualiser maintenant »",
+ "Only when I ask": "Seulement à la demande",
+ "Every time the app opens": "À chaque ouverture",
+ "Every {n} hours": "Toutes les {n} heures",
+ "Every day": "Tous les jours",
+ "Once a week": "Une fois par semaine",
+ "Every {n} days": "Tous les {n} jours",
+ "foreign parts only": "passages étrangers seulement",
+ "commentary": "commentaires"
 }

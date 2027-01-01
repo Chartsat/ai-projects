@@ -1,6 +1,6 @@
 // Πρόγραμμα καναλιών. Ενώνει ό,τι δίνει ο πάροχος (μαζικά, ανά κανάλι, ανά ημέρα) με προαιρετικό
 // XMLTV, το καθαρίζει από επικαλύψεις και το κρατά στην τηλεόραση ώστε να φαίνεται αμέσως.
-import { Bus, Pool, now, dayStart, dateStr } from './util.js';
+import { Bus, Pool, now, dayStart, dateStr, clamp } from './util.js';
 import { tx } from './i18n.js';
 import { S, get, put, settings } from './store.js';
 import { lib, visibleChannels, bus } from './library.js';
@@ -14,13 +14,17 @@ const from = new Map(); // κανάλι -> 'provider' | 'xmltv'
 let memo = new Map();
 let asked = new Map(); let days = new Set();
 const pool = new Pool(3);
-export const stat = { bulk: 'idle', bulkCount: 0, bulkAt: 0, xml: 'idle', xmlInfo: null, xmlError: null, short: 0 };
+const FRESH = { bulk: 'idle', bulkCount: 0, bulkAt: 0, xml: 'idle', xmlAt: 0, xmlInfo: null, xmlError: null, short: 0 };
+export const stat = { ...FRESH };
 
 let covered = null; let catchUp = null;
-bus.on('library', () => {
-  gen++; if (!covered || !lib.source) return; clearTimeout(catchUp);
-  catchUp = setTimeout(() => { const n = visibleChannels('*').filter((c) => !covered.has(c.id)).length; if (n > 15) loadBulk(); }, 9000);
-});
+bus.on('library', () => { gen++; newcomers(); });
+// Κανάλια που επανέφερες ή πρόσθεσε ο πάροχος μετά την τελευταία λήψη. Το Xtream δίνει πρόγραμμα και ανά
+// κανάλι, οπότε για λίγα δεν αξίζει να κατέβει όλο ξανά. Οι λίστες M3U δεν έχουν άλλο τρόπο.
+function newcomers() {
+  if (!covered || !lib.source) return; clearTimeout(catchUp);
+  catchUp = setTimeout(async () => { const n = visibleChannels('*').filter((c) => !covered.has(c.id)).length; if (n > (lib.source.kind === 'm3u' ? 0 : 15)) { await loadBulk(); loadXmltv(); } }, 9000);
+}
 let soon = null;
 function changed() { gen++; memo = new Map(); if (!soon) soon = setTimeout(() => { soon = null; ebus.emit('change'); }, 120); }
 
@@ -82,15 +86,15 @@ function absorb(map, src) {
 const idle = (ms = 60) => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 400 }) : setTimeout(r, ms)));
 // Διαβάζει και γράφει λίγα κανάλια τη φορά: η οθόνη μένει ομαλή ακόμη και με χιλιάδες.
 export async function restore(key) {
-  const c = await get('epg'); if (!c || c.key !== key || !c.n) return false; const cut = now() - 7 * 86400;
+  const c = await get('epg'); if (!c || c.key !== key) return false; const cut = now() - 7 * 86400;
   for (let i = 0; i < c.n; i++) { const d = await get('epg:' + i); if (!d || d.v !== c.v) continue; Object.keys(d.data).forEach((id) => { data.set(id, d.data[id].filter((p) => p[1] > cut)); from.set(id, d.from[id] === 'xmltv' ? 'xmltv' : 'provider'); }); await idle(); }
-  stat.bulkAt = c.at || 0; stat.bulkCount = data.size; changed(); return data.size > 0;
+  stat.bulkAt = c.at || 0; stat.xmlAt = c.xmlAt || 0; stat.xmlInfo = c.xmlInfo || null; stat.bulkCount = data.size; share = c.share || 0; stat.bulk = c.none ? 'none' : 'ok'; covered = new Set(c.ids || data.keys()); changed(); return data.size > 0;
 }
 let key = null; let writing = 0;
 async function persist() {
   const me = ++writing; await new Promise((r) => setTimeout(r, 6000)); if (me !== writing) return; const cut = now() - 7 * 86400; const end = now() + 8 * 86400; const ids = [...data.keys()]; const v = Math.floor(now()); let n = 0;
   for (let i = 0; i < ids.length; i += 200) { const d = {}; const f = {}; ids.slice(i, i + 200).forEach((id) => { const x = (data.get(id) || []).filter((p) => p[1] > cut && p[0] < end); if (x.length) { d[id] = x; f[id] = from.get(id); } }); await idle(); if (me !== writing) return; await put('epg:' + n++, { v, data: d, from: f }); }
-  await put('epg', { key, v, n, at: stat.bulkAt });
+  await put('epg', { key, v, n, at: stat.bulkAt, xmlAt: stat.xmlAt, xmlInfo: stat.xmlInfo, none: stat.bulk === 'none', share, ids: covered ? [...covered] : [] });
 }
 // Μια μαζική απάντηση έρχεται ολόκληρη ή σε κομμάτια από την υπηρεσία.
 async function take(r, src) {
@@ -115,11 +119,12 @@ export async function loadBulk() {
   const chans = visibleChannels('*'); const want = chans.map((c) => c.id); covered = new Set(want);
   try {
     let n = 0;
-    const plan = want.length > 1500 ? [30, 6] : [168, 24];
+    // Όσο λιγότερα κανάλια, τόσο περισσότερες ημέρες χωρούν στη μνήμη της τηλεόρασης.
+    const plan = want.length > 1500 ? [Math.round(clamp(100000 / want.length, 30, 72)), 6] : [168, 24];
     for (const hours of plan) {
       try { const r = await lib.source.epgBulk(hours, want, chans); n = await take(r && r.programs ? r.programs : r, 'provider'); if (n) break; } catch (e) { if (hours === plan[1]) throw e; }
     }
-    stat.bulk = n ? 'ok' : 'none'; stat.bulkCount = n; if (n) stat.bulkAt = now();
+    stat.bulk = n ? 'ok' : 'none'; stat.bulkCount = n; stat.bulkAt = now(); share = soonShare();
   } catch (e) { stat.bulk = 'fail'; stat.bulkError = e; }
   ebus.emit('status'); persist();
 }
@@ -129,7 +134,7 @@ export async function loadXmltv() {
   const want = visibleChannels('*').map((c) => ({ id: c.id, x: c.x || '', n: nameKeys(c.n) }));
   try {
     const r = await lib.source.call('/xmltv', { url, want, from: now() - 86400, to: now() + 7 * 86400, insecure: settings.insecure, split: 1 }, 260000);
-    await take(r.programs, 'xmltv'); stat.xml = 'ok'; stat.xmlInfo = { matched: r.matched, channels: r.channels, of: want.length };
+    await take(r.programs, 'xmltv'); stat.xml = 'ok'; stat.xmlAt = now(); share = soonShare(); stat.xmlInfo = { matched: r.matched, channels: r.channels, of: want.length };
   } catch (e) { stat.xml = 'fail'; stat.xmlError = e; }
   ebus.emit('status'); persist();
 }
@@ -156,13 +161,36 @@ export function needDay(ids, t) {
     pool.add(() => lib.source.epgDay(id, d).then((rows) => { if (rows.length) absorb({ [id]: rows }, 'provider'); }, () => { days.delete(k); }), true);
   });
 }
-let timer = null;
+
+/* ---------- κάθε πότε κατεβαίνει ---------- */
+// Ώρες ανάμεσα σε δύο λήψεις. 0: σε κάθε άνοιγμα της εφαρμογής, -1: μόνο με το «Ανανέωση τώρα».
+export const EVERY = [0, 6, 12, 24, 48, 72, 168, -1];
+const every = () => { const e = Number(settings.epgEvery); return EVERY.includes(e) ? e : 24; };
+// Από μία ημέρα και πάνω μετρά με ανοχή δύο ωρών, για να πέφτει η ανανέωση στην ώρα που ανοίγεις συνήθως.
+function old(at, opening) {
+  if (!at) return true; const e = every(); if (e < 0) return false; const age = now() - at; if (age < -3600) return true;
+  return e ? age > (e >= 24 ? e - 2 : e) * 3600 : opening || age > 12 * 3600;
+}
+function covers(id, t) { const l = data.get(id); if (!l) return false; for (let i = l.length - 1; i >= 0 && l[i][1] > t; i--) if (l[i][0] <= t) return true; return false; }
+// Πόσα από τα κανάλια έχουν πρόγραμμα σε δύο ώρες από τώρα. Συγκρίνεται με όσα είχαν στην τελευταία λήψη:
+// κανάλια που ο πάροχος αφήνει πάντα χωρίς πρόγραμμα δεν προκαλούν νέα λήψη.
+let share = 0;
+function soonShare() { const l = visibleChannels('*'); const t = now() + 7200; return l.length ? l.filter((c) => covers(c.id, t)).length / l.length : 0; }
+function runsOut() { return every() >= 0 && share > 0 && now() - Math.max(stat.bulkAt, stat.xmlAt) > 4 * 3600 && soonShare() < share * 0.6; }
+// Έως πότε φτάνει το αποθηκευμένο πρόγραμμα για τα μισά τουλάχιστον κανάλια.
+export function until() { const t = now(); const l = []; visibleChannels('*').forEach((c) => { const d = data.get(c.id); const e = d && d.length ? d[d.length - 1][1] : 0; if (e > t) l.push(e); }); return l.length ? l.sort((a, b) => a - b)[l.length >> 1] : 0; }
+
+let timer = null; let tried = 0;
+export async function check(opening) {
+  if (!key || !lib.source || stat.bulk === 'busy' || stat.xml === 'busy') return; if (!opening && now() - tried < 1800) return;
+  // Αν την άλλη φορά ο πάροχος δεν έδωσε τίποτα, ξαναρωτά νωρίτερα από το διάστημα.
+  const out = runsOut() || (stat.bulk === 'none' && every() >= 0 && now() - stat.bulkAt > 12 * 3600); const a = out || old(stat.bulkAt, opening); const b = !!(settings.xmltv || '').trim() && (out || old(stat.xmlAt, opening)); if (!a && !b) return;
+  tried = now(); if (a) await loadBulk(); if (b) await loadXmltv();
+}
 export async function startEpg(k) {
-  key = k; data.clear(); from.clear(); asked = new Map(); days = new Set(); memo = new Map(); stat.bulk = 'idle'; stat.bulkCount = 0; stat.bulkAt = 0;
-  await restore(k);
-  const run = async () => { await loadBulk(); await loadXmltv(); };
-  if (now() - stat.bulkAt > 2 * 3600) run(); else { stat.bulk = 'ok'; ebus.emit('status'); loadXmltv(); }
-  clearInterval(timer); timer = setInterval(run, 4 * 3600 * 1000);
+  key = k; data.clear(); from.clear(); asked = new Map(); days = new Set(); memo = new Map(); Object.assign(stat, FRESH); covered = null; share = 0;
+  await restore(k); if (!stat.bulkAt) stat.bulk = 'idle'; if (stat.xmlAt) stat.xml = 'ok'; ebus.emit('status');
+  check(true).then(newcomers); clearInterval(timer); timer = setInterval(check, 600000);
 }
 export async function refreshAll() { asked = new Map(); days = new Set(); await loadBulk(); await loadXmltv(); }
 export function coverage() { const l = visibleChannels('*'); let n = 0; l.forEach((c) => { if (at(c.id).cur) n++; }); return { with: n, of: l.length }; }

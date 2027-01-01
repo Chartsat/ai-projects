@@ -10,16 +10,16 @@ An IPTV player for Samsung TVs (Tizen). You give it an M3U playlist or an Xtream
 
 **It comes with no channels, movies or logins.** It is only the player and shows what your own provider offers. Use it with services that have the right to broadcast their content.
 
-**Status:** runs on a Samsung S90D (2024). Version 1.2 is confirmed on the TV itself. M3U playlists and the translations are new in 1.4 and have only been tested on a computer, with mock providers and a simulation of Tizen 8 and 9. Other models are untested, so reports are welcome.
+**Status:** runs on a Samsung S90D (2024). Version 1.5 is confirmed on the TV itself with an Xtream login. M3U playlists and languages other than Greek have only been tested on a computer, with mock providers and a simulation of Tizen 8 and 9. Other models are untested, so reports are welcome.
 
 ## What it does
 
 - **Connects** with an M3U playlist (plus your own XMLTV guide, if you have one) or with an Xtream host, username and password
 - **Organize:** hide whole categories or single channels, keep only the categories that contain the words you type, and put the rest in your own order
-- **TV guide** in a grid, with replay where the provider offers it, reminders and time correction
+- **TV guide** in a grid, with replay where the provider offers it, reminders and time correction. It is stored on the TV, and you choose how often it is downloaded, from every time the app opens to once a week
 - **Search** as you type across channels, programs, movies and series. It forgives typos and understands Greek typed in Latin letters
 - **Plays** through Samsung's own AVPlay player, reconnects by itself, and continues from where you stopped
-- **Lets you choose** resolution, audio language and subtitles when the stream offers them
+- **Lets you choose** resolution, audio language and subtitles when the stream offers them. In MKV and MP4 movies the language names are read from the file itself, because the TV often leaves them out
 - **Speaks** English, Greek, German, Spanish, French, Italian, Portuguese and Turkish, and follows the TV's language
 
 There are no ads, accounts or tracking. Your login stays on the TV and is sent only to your provider.
@@ -64,6 +64,8 @@ python3 test/m3u.py
 | `test/tidy.py`, `test/choice.py` | Organize, resolutions, search |
 | `test/langs.py`, `test/switch.py` | Every screen in every language, switching language, upgrading from 1.2 |
 | `test/player.py`, `test/tizen.py` | Drops, freezes, audio tracks and start-up in a Tizen simulation |
+| `test/epg.py` | The stored guide across simulated days |
+| `test/tracks.py` | Audio and subtitle languages from real MKV and MP4 files (needs ffmpeg) |
 | `test/perf.py`, `test/big.py` | Smoothness on a slow processor and with 15,000 channels |
 | `test/monkey.py 1 6` | Random key presses on every screen |
 
@@ -72,7 +74,7 @@ python3 test/m3u.py
 | Folder | Contents |
 |---|---|
 | `src/xtream.js`, `src/playlist.js` | The two ways to connect |
-| `src/shared/` | Playlist reader, search index, name matching |
+| `src/shared/` | Playlist reader, movie file reader, search index, name matching |
 | `src/epg.js` | TV guide and reminders |
 | `src/library.js` | Channels, categories, order, favorites |
 | `src/play.js`, `src/player.js` | Playback |

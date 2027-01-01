@@ -108,7 +108,7 @@ export async function boot() {
   if (!isTizen) window.kyma = { app, L, epg, P, settings, S }; // για τις δοκιμές στον υπολογιστή
   document.body.classList.toggle('tv', isTizen); initInput((k, e) => app.key(k, e)); splash('');
   await initStore(); app.accent(); subSize(); readTv(); await speak(); setInterval(tick, 15000);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { onHide(); S.flush(); if (L.lib.source && L.lib.source.free) L.lib.source.free(); } else { if (!app.demo) ensureService(true); onShow(); tick(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { onHide(); S.flush(); if (L.lib.source && L.lib.source.free) L.lib.source.free(); } else { if (!app.demo) ensureService(true); onShow(); tick(); if (app.ready) setTimeout(epg.check, 8000); } });
   window.addEventListener('beforeunload', () => S.flush());
   L.bus.on('library', () => { if (app.cur && app.cur.onLibrary) app.cur.onLibrary(); });
   const auto = window.KYMA_DEMO || new URLSearchParams(location.search).has('demo'); let conf = S.get('conf'); if (conf && !conf.demo && conf.type !== 'm3u' && !(conf.login && conf.password)) conf = null; if (!conf && auto) conf = { demo: true };

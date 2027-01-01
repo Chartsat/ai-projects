@@ -1,5 +1,5 @@
 // Ρυθμίσεις και διάγνωση.
-import { $, $$, esc, h, ico, longDate, hm } from '../util.js';
+import { $, $$, esc, h, ico, longDate, dayName, hm } from '../util.js';
 import { tx, txn, txk, nf, lang, LANGS, langTitle, is12 } from '../i18n.js';
 import { S, settings } from '../store.js';
 import { lib, hidden, dropCache, bus } from '../library.js';
@@ -14,6 +14,8 @@ const MH = (x) => (x ? tx('Up to {name}', { name: x + 'p' }) : tx('The best'));
 // Γλώσσες ήχου και υπότιτλων: πρώτα της εφαρμογής, μετά τα αγγλικά, μετά οι υπόλοιπες.
 const TONGUES = () => [lang, 'en'].concat(Object.keys(LANGS), ['nl', 'pl', 'ro', 'bg', 'sq', 'sr', 'hu', 'cs', 'sv', 'ru', 'uk', 'ar', 'he', 'hi']).filter((x, i, a) => a.indexOf(x) === i);
 const audioName = (x) => (x === 'auto' ? tx('As the stream provides it') : langTitle(x)); const subName = (x) => (x === 'off' ? tx('Off|subtitles') : x === 'auto' ? tx('{name}, like the app', { name: langTitle(lang) }) : langTitle(x));
+const when = (t) => dayName(t) + ', ' + hm(t);
+const often = (h) => (h < 0 ? tx('Only when I ask') : !h ? tx('Every time the app opens') : h < 24 ? tx('Every {n} hours', { n: h }) : h === 24 ? tx('Every day') : h === 168 ? tx('Once a week') : tx('Every {n} days', { n: h / 24 }));
 const FM = { auto: txk('Automatic'), m3u8: 'HLS (.m3u8)', ts: 'MPEG-TS (.ts)' };
 const UA = { tv: txk('As a TV'), vlc: txk('As VLC') };
 // Και στα αγγλικά, για όποιον βρεθεί σε γλώσσα που δεν διαβάζει.
@@ -28,8 +30,9 @@ export class Settings {
       { t: tx('Refresh lists'), b: 1, f: async () => { toast(tx('Refreshing the lists')); try { await p.free(); lib.cats = { vod: null, series: null }; const n = await app.loadChannels(); toast(tx('Done: {name}', { name: txn(n, '{n} channel', '{n} channels') }), { icon: 'check' }); } catch (e) { toast(explain(e), { ms: 6000 }); } } },
       { t: tx('Accept invalid certificates'), v: yn(settings.insecure), f: () => { settings.insecure = !settings.insecure; if (p) p.insecure = settings.insecure; }, d: tx('Many https providers have an expired certificate. Turn this off if yours has a valid one.') },
       { t: c.demo ? tx('Connect to my provider') : tx('Change connection'), b: 1, f: async () => { if (c.demo || await confirm(tx('Change connection?'), tx('Your order, hidden items and favorites stay saved.'), tx('Change'))) app.forget(); } }].filter(Boolean);
-    if (G[this.g][0] === 'epg') { const cv = epg.coverage(); return [
-      { t: tx('Channels with a guide now'), v: tx('{a} of {b}', { a: nf(cv.with), b: nf(cv.of) }) }, { t: tx('From the provider'), v: s.bulk === 'busy' ? tx('Updating…') : s.bulk === 'fail' ? tx('No reply') : s.bulk === 'none' ? p && p.kind === 'm3u' ? tx('None') : tx('Per channel only') : s.bulkAt ? tx('Updated at {time}', { time: hm(s.bulkAt) }) : tx('Not yet') },
+    if (G[this.g][0] === 'epg') { const cv = epg.coverage(); const end = epg.until(); return [
+      { t: tx('Channels with a guide now'), v: tx('{a} of {b}', { a: nf(cv.with), b: nf(cv.of) }) }, { t: tx('Last update'), v: s.bulk === 'busy' ? tx('Updating…') : s.bulk === 'fail' ? (s.bulkAt ? tx('No reply, showing the guide from {time}', { time: when(s.bulkAt) }) : tx('No reply')) : s.bulk === 'none' ? p && p.kind === 'm3u' ? tx('None') : tx('Per channel only') : s.bulkAt ? when(s.bulkAt) : tx('Not yet') }, end && { t: tx('Stored until'), v: when(end) },
+      { t: tx('Update the guide'), v: often(settings.epgEvery), d: tx('In between, the stored guide is shown, so it appears at once. If it runs out sooner, it is updated sooner.'), f: async () => { const r = await menu({ title: tx('Update the guide'), items: epg.EVERY.map((x) => ({ t: often(x), sub: x < 0 ? tx('With “Refresh now”') : '', v: x, on: x === Number(settings.epgEvery) })) }); if (r !== null) { settings.epgEvery = r; epg.check(); } } },
       { t: tx('XMLTV source'), v: settings.xmltv ? settings.xmltv.replace(/^https?:\/\//, '') : tx('None'), d: tx('Fills in channels the provider gives no guide for. Accepts .xml and .xml.gz. Channel names are matched automatically.'), f: async () => { const v = await input({ title: tx('XMLTV source'), sub: tx('Address of an .xml or .xml.gz file. Leave it empty to remove it.'), value: settings.xmltv || 'http://', hint: 'http://…' }); if (v === null) return; settings.xmltv = v === 'http://' ? '' : v; if (settings.xmltv) epg.loadXmltv(); } },
       settings.xmltv && { t: tx('XMLTV result'), v: s.xml === 'busy' ? tx('Downloading…') : s.xml === 'fail' ? (s.xmlError && s.xmlError.kind === 'not-xmltv' ? tx('The file is not XMLTV') : tx('Download failed')) : s.xmlInfo ? txn(s.xmlInfo.matched, '{n} channel matched', '{n} channels matched') : tx('Waiting') },
       { t: tx('Priority'), v: settings.epgFirst === 'xmltv' ? tx('XMLTV first') : tx('Provider first'), f: async () => { settings.epgFirst = settings.epgFirst === 'xmltv' ? 'provider' : 'xmltv'; epg.refreshAll(); } },
@@ -55,6 +58,7 @@ export class Settings {
     this.R = this.rows(); this.i = Math.min(this.i, this.R.length - 1); const ok = (x) => x && x.f; if (this.z && !ok(this.R[this.i])) { const n = this.R.findIndex(ok); if (n >= 0) this.i = n; }
     $('.gs', this.el).innerHTML = G.map((g, i) => `<div class="gi ${i === this.g ? 'sel' : ''} ${this.on && !this.z && i === this.g ? 'foc' : ''}">${tx(g[1])}</div>`).join('');
     $('.c2', this.el).innerHTML = this.R.map((r, i) => (r.log ? `<code>${esc(r.log)}</code>` : `<div class="st ${r.f ? 'can' : ''} ${this.on && this.z && i === this.i ? 'foc' : ''}" data-i="${i}"><b>${esc(r.t)}</b><span>${esc(r.v || '')}${r.f && !r.b ? ico('right') : ''}</span>${r.d && this.on && this.z && i === this.i ? `<p>${esc(r.d)}</p>` : ''}</div>`)).join('');
+    const box = $('.c2', this.el); const f = $('.st.foc', box); box.scrollTop = f ? Math.max(0, f.offsetTop + f.offsetHeight + 30 - box.clientHeight) : 0;
     $$('.gi', this.el).forEach((e, i) => e.addEventListener('click', () => { this.g = i; this.z = 0; this.i = 0; this.draw(); })); $$('.st.can', this.el).forEach((e) => e.addEventListener('click', () => { this.z = 1; this.i = +e.dataset.i; this.key('enter'); }));
   }
   active(v) { this.on = v; this.draw(); } refresh() { this.draw(); } onLibrary() { this.draw(); }
