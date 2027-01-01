@@ -1,6 +1,6 @@
 from common import *
 async def new(p):
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--autoplay-policy=no-user-gesture-required']); c=await b.new_context(viewport={'width':1920,'height':1080},timezone_id='Europe/Athens'); pg=await c.new_page(); pg.errs=[]
+    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--autoplay-policy=no-user-gesture-required']); c=await b.new_context(viewport={'width':1920,'height':1080},locale='el-GR',timezone_id='Europe/Athens'); pg=await c.new_page(); pg.errs=[]
     # Ο Chrome του υπολογιστή διαβάζει μόνος του τα .m3u8: εδώ του δίνεται το βίντεο της δοκιμής με άλλη κατάληξη.
     await pg.add_init_script("(()=>{const d=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'src');Object.defineProperty(HTMLMediaElement.prototype,'src',{get:d.get,set(v){d.set.call(this,String(v).replace(/\\.m3u8/,'.m3u8_w'))}})})()")
     pg.on('pageerror',lambda e:(pg.errs.append(str(e)),print('PAGEERR',e,(e.stack or '')[:500]))); await pg.goto(URL); await pg.wait_for_timeout(500); return b,pg

@@ -1,4 +1,5 @@
 // Ό,τι βλέπει ο χρήστης: κανάλια, κατηγορίες, αφαιρέσεις, αγαπημένα, συνέχεια προβολής.
+import { lang, tx } from './i18n.js';
 import { Bus, fold, now } from './util.js';
 import { S, get, put, settings } from './store.js';
 import { normName } from './shared/match.js';
@@ -38,8 +39,9 @@ export function setChannels(genres, channels) {
 /* ---------- σειρά εμφάνισης ---------- */
 // order[type][ομάδα] = { m: τρόπος, ids }. Ομάδα: 'cats', '*' (όλα τα κανάλια) ή id κατηγορίας.
 const ords = () => S.get('order', {});
-const GREEK = /(^|[^a-z])(gr|gre|el|greek|greece|hellas)([^a-z]|$)|ελλ/;
-const az = new Intl.Collator('el', { numeric: true, sensitivity: 'base' });
+// Πώς γράφουν οι πάροχοι τις κατηγορίες κάθε γλώσσας, για την ταξινόμηση «η γλώσσα μου πρώτα».
+const MINE = { el: /(^|[^a-z])(gr|gre|el|greek|greece|hellas)([^a-z]|$)|ελλ/, en: /(^|[^a-z])(uk|us|usa|en|eng|english|ca|au|ie)([^a-z]|$)/, de: /(^|[^a-z])(de|ger|german|germany|deutsch\w*|at|ch)([^a-z]|$)/, es: /(^|[^a-z])(es|esp|spa|spain|spanish|espan\w*|lat|latino|mx|ar)([^a-z]|$)/, fr: /(^|[^a-z])(fr|fre|fra|france|french|francais\w*|be|qc)([^a-z]|$)/, it: /(^|[^a-z])(it|ita|italy|italian\w*|italia)([^a-z]|$)/, pt: /(^|[^a-z])(pt|por|portugal|portugu\w*|br|bra|brasil|brazil)([^a-z]|$)/, tr: /(^|[^a-z])(tr|tur|turk\w*|turkey)([^a-z]|$)/ };
+let coll = null; let collFor = ''; const az = { compare: (a, b) => { if (collFor !== lang) { coll = new Intl.Collator(lang, { numeric: true, sensitivity: 'base' }); collFor = lang; } return coll.compare(a, b); } };
 export const order = {
   get: (type, group) => (ords()[type] || {})[group] || { m: 'prov' },
   any: (type) => Object.keys(ords()[type] || {}).length > 0,
@@ -55,7 +57,7 @@ function arrange(type, group, list) {
   const o = order.get(type, group); const name = (x) => bare(x.n || x.t); if (o.m === 'prov') return list; const l = list.slice();
   if (o.m === 'manual') { const pos = new Map((o.ids || []).map((id, i) => [id, i])); const end = pos.size; return l.map((x, i) => [pos.has(x.id) ? pos.get(x.id) : end + i, x]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); }
   if (o.m === 'name') return l.sort((a, b) => az.compare(name(a), name(b))); if (o.m === 'res') { const r = new Map(l.map((x) => [x, label(x.n || x.t).r])); return l.sort((a, b) => r.get(b) - r.get(a) || az.compare(name(a), name(b))); }
-  if (o.m === 'seen') { const n = S.get('seen', {}); return l.sort((a, b) => (n[b.id] || 0) - (n[a.id] || 0)); } if (o.m === 'greek') { const g = new Map(l.map((x) => [x, GREEK.test(fold(x.t)) ? 0 : 1])); return l.sort((a, b) => g.get(a) - g.get(b)); } return l;
+  if (o.m === 'seen') { const n = S.get('seen', {}); return l.sort((a, b) => (n[b.id] || 0) - (n[a.id] || 0)); } if (o.m === 'greek') { const g = new Map(l.map((x) => [x, (MINE[lang] || MINE.en).test(fold(x.t)) ? 0 : 1])); return l.sort((a, b) => g.get(a) - g.get(b)); } return l;
 }
 export const arranged = { cats: (type) => arrange(type, 'cats', type === 'itv' ? lib.genres : lib.cats[type] || []), items: (group) => (group === '*' ? everything() : arrange('itv', group, lib.channels.filter((c) => c.g === group))) };
 // «Όλα τα κανάλια»: αν δεν έχει δική του σειρά, ακολουθεί τις κατηγορίες και τα κανάλια όπως τα έβαλες εσύ.
@@ -82,10 +84,10 @@ export function visibleChannels(genre) {
 }
 const keys = new WeakMap();
 export function nameKey(c) { let k = keys.get(c); if (!k) { k = [fold(c.n), normName(c.n)]; keys.set(c, k); } return k; }
-export function genreTitle(id) { if (id === '*') return 'Όλα τα κανάλια'; if (id === 'fav') return 'Αγαπημένα'; const g = lib.genres.find((x) => x.id === id); return g ? g.t : ''; }
+export function genreTitle(id) { if (id === '*') return tx('All channels'); if (id === 'fav') return tx('Favorites'); const g = lib.genres.find((x) => x.id === id); return g ? g.t : ''; }
 export function liveMenu() {
-  const out = []; if (favs.ids('itv').length) out.push({ id: 'fav', t: 'Αγαπημένα' });
-  out.push({ id: '*', t: 'Όλα τα κανάλια' });
+  const out = []; if (favs.ids('itv').length) out.push({ id: 'fav', t: tx('Favorites') });
+  out.push({ id: '*', t: tx('All channels') });
   visibleGenres().forEach((g) => { if (visibleChannels(g.id).length) out.push(g); });
   return out.map((g) => ({ ...g, n: visibleChannels(g.id).length }));
 }

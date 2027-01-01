@@ -1,5 +1,6 @@
 import { fold } from './shared/match.js';
-export { fold };
+import { tx, hm, longDate } from './i18n.js';
+export { fold, hm, longDate };
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 export function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
@@ -7,23 +8,17 @@ export function h(html) { const t = document.createElement('template'); t.innerH
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const now = () => Date.now() / 1000;
 export const pad = (n) => String(n).padStart(2, '0');
-export function hm(sec) { const d = new Date(sec * 1000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 export function dur(sec) { sec = Math.max(0, Math.round(sec)); const a = Math.floor(sec / 3600); const m = Math.floor((sec % 3600) / 60); const s = sec % 60; return (a ? a + ':' + pad(m) : m) + ':' + pad(s); }
-export function mins(m) { m = Math.round(m); if (m < 60) return m + ' λεπτά'; const r = m % 60; return Math.floor(m / 60) + ' ώ.' + (r ? ' ' + r + ' λ.' : ''); }
+export function mins(m) { m = Math.round(m); if (m < 60) return tx('{m} min', { m }); const r = m % 60; return r ? tx('{h} h {m} min', { h: Math.floor(m / 60), m: r }) : tx('{h} h', { h: m / 60 }); }
 export function dayStart(sec) { const d = new Date(sec * 1000); d.setHours(0, 0, 0, 0); return d.getTime() / 1000; }
 export function addDays(sec, n) { const d = new Date(sec * 1000); d.setDate(d.getDate() + n); return d.getTime() / 1000; }
-const DAYS = ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
-const MON = ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'];
 export function dayName(sec) {
   const diff = Math.round((dayStart(sec) - dayStart(now())) / 86400);
-  if (diff === 0) return 'Σήμερα'; if (diff === 1) return 'Αύριο'; if (diff === -1) return 'Χθες';
-  const d = new Date(sec * 1000); return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()];
+  return diff === 0 ? tx('Today') : diff === 1 ? tx('Tomorrow') : diff === -1 ? tx('Yesterday') : longDate(new Date(sec * 1000));
 }
 export function dateStr(sec) { const d = new Date(sec * 1000); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-export function longDate(d = new Date()) { return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()]; }
 export function debounce(fn, ms) { let t; const f = (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; f.cancel = () => clearTimeout(t); return f; }
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export const plural = (n, one, many) => n.toLocaleString('el-GR') + ' ' + (n === 1 ? one : many);
 
 // Απλός πομπός γεγονότων.
 export class Bus {

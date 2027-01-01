@@ -11,6 +11,7 @@ import { programInfo } from './ui/program.js';
 import { channelVersions, titleVersions, streamLevels, choose, level, label, langName, langCode } from './quality.js';
 import { app } from './app.js';
 
+import { tx, txn, txk, nf, span } from './i18n.js';
 export const P = { mode: null, full: false, ch: null, prog: null, it: null, ep: null, season: null, seasons: null, genre: '*', state: 'idle' };
 let be = null; let seq = 0; let attempt = 0; let stableT = 0; let osdT = 0; let lastUrl = ''; let lastUa = ''; let prevCh = null; let digits = ''; let digT = 0; let seekTo = null; let seekN = 0; let saveAt = 0; let list = null; let err = null; let subT = 0; let retryT = 0; let startPos = 0; let good = false; let drops = 0; let lastStop = 0; let fmt = null; let trouble = []; let reconnecting = false; let counted = false; let masterUrl = ''; let sid = 0; // αλλάζει κάθε φορά που ανοίγει ή κλείνει κάτι άλλο: ένα μενού που έμεινε ανοιχτό δεν ενεργεί σε λάθος βίντεο
 let subOn = null;
@@ -26,7 +27,7 @@ function bind() {
   b.on('state', (s) => { P.state = s; if (s === 'playing') { err = null; reconnecting = false; clearTimeout(stableT); stableT = setTimeout(steady, 12000); screensaver(false); } else if (s === 'paused' || s === 'idle') screensaver(true); paint(); });
   b.on('buffer', (v) => root().classList.toggle('buffering', v && P.state !== 'idle'));
   b.on('error', (e) => onError(e)); b.on('end', onEnd);
-  b.on('info', (i) => { fmt = { ...fmt, ...i }; if (i.sub !== undefined) subOn = i.sub; if (i.swapped) toast('Ο ήχος ' + i.swapped + ' δεν παίζει σε αυτή την τηλεόραση. Επιλέχθηκε ' + i.ac + '.', { ms: 5000 }); if (i.mute) toast('Το αρχείο έχει μόνο ήχο ' + i.mute + ', που αυτή η τηλεόραση δεν υποστηρίζει.', { ms: 8000 }); if (root().classList.contains('osd')) paint(); });
+  b.on('info', (i) => { fmt = { ...fmt, ...i }; if (i.sub !== undefined) subOn = i.sub; if (i.swapped) toast(tx('{a} audio does not play on this TV. Switched to {b}.', { a: i.swapped, b: i.ac }), { ms: 5000 }); if (i.mute) toast(tx('This file only has {a} audio, which this TV does not support.', { a: i.mute }), { ms: 8000 }); if (root().classList.contains('osd')) paint(); });
   b.on('time', () => { if (P.mode !== 'live') { if (be.pos > 1 && P.state === 'playing') startPos = be.pos; tickBar(); if (Math.abs(now() - saveAt) > 10) savePos(); } });
   b.on('sub', (s) => { const el = $('#subs'); el.innerHTML = s.text.split(/<br\s*\/?>|\n/i).map((x) => `<span>${esc(x.replace(/<[^>]*>/g, ''))}</span>`).join('<br>'); clearTimeout(subT); subT = setTimeout(() => { el.textContent = ''; }, Math.min(10000, s.ms)); });
 }
@@ -91,7 +92,7 @@ function savePos(end) {
 function nextEp() { if (P.mode !== 'vod' || !P.seasons || !P.ep) return null; const si = P.seasons.indexOf(P.season); const eps = P.season.eps || []; const i = eps.findIndex((e) => e.n === P.ep.n); if (eps[i + 1]) return { ep: eps[i + 1], season: P.season }; const s2 = P.seasons[si + 1]; return s2 && s2.eps && s2.eps[0] ? { ep: s2.eps[0], season: s2 } : null; }
 function onEnd() {
   if (P.mode === 'live') { onError({ kind: 'end', detail: 'end' }); return; }
-  if (P.mode === 'vod') { const n = P.ep && settings.autoplay && nextEp(); const k = progress.key(P.it, P.ep, P.season && P.season.s); progress.save(k, 1, 1, { it: P.it, ep: P.ep ? { n: P.ep.n, t: P.ep.t } : null, s: P.season ? P.season.s : null }); if (n) { toast('Επόμενο: ' + n.ep.t, { icon: 'next' }); playVod(P.it, { ...n, seasons: P.seasons }); return; } }
+  if (P.mode === 'vod') { const n = P.ep && settings.autoplay && nextEp(); const k = progress.key(P.it, P.ep, P.season && P.season.s); progress.save(k, 1, 1, { it: P.it, ep: P.ep ? { n: P.ep.n, t: P.ep.t } : null, s: P.season ? P.season.s : null }); if (n) { toast(tx('Next: {name}', { name: n.ep.t }), { icon: 'next' }); playVod(P.it, { ...n, seasons: P.seasons }); return; } }
   stop();
 }
 async function onError(e) {
@@ -103,9 +104,9 @@ async function onError(e) {
   if (!e.fatal && drops < 5) { again(busy ? 2500 : 300 + drops * 400); return; }
   root().classList.remove('buffering'); P.state = 'error'; let text = e.text || '';
   if (!text) {
-    text = e.kind === 'format' ? 'Η τηλεόραση δεν υποστηρίζει τη μορφή αυτής της ροής.' : 'Η ροή δεν ξεκίνησε. Ίσως είναι προσωρινά εκτός.';
+    text = e.kind === 'format' ? tx('The TV does not support the format of this stream.') : tx('The stream did not start. It may be down for the moment.');
     err = { text, detail: e.detail }; paint();
-    try { const r = await lib.source.call('/probe', { url: lastUrl, headers: { 'User-Agent': lastUa || 'Mozilla/5.0' } }, 12000); if (me !== seq) return; text = probeText(r, text); } catch (x) { if (x.kind === 'timeout' || x.kind === 'network') text = 'Ο διακομιστής της ροής δεν απαντά αυτή τη στιγμή.'; }
+    try { const r = await lib.source.call('/probe', { url: lastUrl, headers: { 'User-Agent': lastUa || 'Mozilla/5.0' } }, 12000); if (me !== seq) return; text = probeText(r, text); } catch (x) { if (x.kind === 'timeout' || x.kind === 'network') text = tx('The stream’s server is not responding right now.'); }
   }
   if (me !== seq) return; err = { text, detail: e.detail }; paint();
   // Ένα κανάλι που επιστρέφει παίζει μόνο του, χωρίς να πατήσεις τίποτα.
@@ -113,10 +114,10 @@ async function onError(e) {
 }
 function probeText(r, def) {
   const s = r.status; if (!s) return def;
-  if (s === 456 || s === 458 || s === 429 || s === 509) return 'Η συνδρομή παίζει ήδη σε άλλη συσκευή και δεν επιτρέπει δεύτερη σύνδεση (' + s + ').';
-  if (s === 401 || s === 403) return 'Ο διακομιστής αρνήθηκε τη ροή (' + s + '). Ίσως δεν περιλαμβάνεται στη συνδρομή σου.';
-  if (s === 404 || s === 410) return 'Αυτή η ροή δεν υπάρχει πια στον διακομιστή (' + s + ').'; if (s >= 500) return 'Ο διακομιστής της ροής έχει πρόβλημα (' + s + '). Δοκίμασε σε λίγο.';
-  return s < 300 ? 'Η ροή απαντά, αλλά η τηλεόραση δεν την παίζει' + (r.type ? ' (' + r.type + ')' : '') + '.' : def;
+  if (s === 456 || s === 458 || s === 429 || s === 509) return tx('The subscription is already playing on another device and does not allow a second connection ({code}).', { code: s });
+  if (s === 401 || s === 403) return tx('The server refused the stream ({code}). It may not be part of your subscription.', { code: s });
+  if (s === 404 || s === 410) return tx('This stream no longer exists on the server ({code}).', { code: s }); if (s >= 500) return tx('The stream’s server has a problem ({code}). Try again in a little while.', { code: s });
+  return s < 300 ? tx('The stream responds, but the TV cannot play it.') + (r.type ? ' (' + r.type + ')' : '') : def;
 }
 export function retry() { const at = P.mode === 'vod' ? Math.max(startPos, 0) : 0; reset(); root().classList.add('buffering'); paint(); if (P.mode === 'live') tune(); else startVod(at); }
 export function stop() {
@@ -131,16 +132,16 @@ export function onShow() { if (!sleepState || !P.mode) { sleepState = null; retu
 function osd(ms = 5000) { root().classList.add('osd'); paint(); clearTimeout(osdT); if (ms) osdT = setTimeout(() => { if (P.state === 'paused' || err) return osd(ms); root().classList.remove('osd'); }, ms); }
 function paint() {
   const r = root(); if (!P.mode) return; if (!r.firstChild) r.innerHTML = '<div class="p-top"></div><div class="p-err"></div><div class="p-spin"><i></i></div><div class="p-osd"></div><div class="p-list"></div><div class="p-num"></div>';
-  $('.p-err', r).innerHTML = err ? `<h2>${P.mode === 'live' ? esc(P.ch.n) + ' δεν παίζει' : 'Το βίντεο δεν παίζει'}</h2><p>${esc(err.text)}</p><small>${err.auto ? 'Θα ξαναδοκιμάζει μόνο του κάθε 20 δευτερόλεπτα.' : esc(err.detail || '')}</small><div class="btn foc">Δοκίμασε ξανά</div>` : ''; r.classList.toggle('err', !!err);
-  $('.p-top', r).innerHTML = `${reconnecting ? '<span class="rc">Επανασύνδεση</span>' : facts().map((x) => `<span>${esc(x)}</span>`).join('')}<b>${hm(now())}</b>`;
+  $('.p-err', r).innerHTML = err ? `<h2>${P.mode === 'live' ? tx('{name} is not playing', { name: esc(P.ch.n) }) : tx('The video is not playing')}</h2><p>${esc(err.text)}</p><small>${err.auto ? tx('It will keep trying on its own every 20 seconds.') : esc(err.detail || '')}</small><div class="btn foc">${tx('Try again')}</div>` : ''; r.classList.toggle('err', !!err);
+  $('.p-top', r).innerHTML = `${reconnecting ? `<span class="rc">${tx('Reconnecting')}</span>` : facts().map((x) => `<span>${esc(x)}</span>`).join('')}<b>${hm(now())}</b>`;
   const o = $('.p-osd', r);
   if (P.mode === 'live') {
     const { cur, next } = epg.at(P.ch.id); const t = now(); const pc = cur ? clamp((t - cur.s) / (cur.e - cur.s), 0, 1) : 0;
-    o.innerHTML = `<div class="o-ch"><div class="lg">${logo(P.ch, 1)}</div><div><em>${chNum(P.ch)}</em><strong>${esc(P.ch.n)}</strong>${favs.has('itv', P.ch.id) ? ico('staron', 'fav') : ''}</div></div><div class="o-now"><h1>${esc(cur ? cur.t : 'Χωρίς πληροφορίες προγράμματος')}</h1>${cur ? `<div class="bar"><i style="width:${pc * 100}%"></i></div><p><b>${hm(cur.s)} έως ${hm(cur.e)}</b>${next ? `<span>Μετά: ${hm(next.s)} ${esc(next.t)}</span>` : ''}</p>` : ''}</div><div class="o-keys"><span><k>OK</k> Κανάλια</span><span><k>${ico('right')}</k> Επιλογές</span><span><k>${ico('down')}</k> Επόμενο κανάλι</span></div>`;
+    o.innerHTML = `<div class="o-ch"><div class="lg">${logo(P.ch, 1)}</div><div><em>${chNum(P.ch)}</em><strong>${esc(P.ch.n)}</strong>${favs.has('itv', P.ch.id) ? ico('staron', 'fav') : ''}</div></div><div class="o-now"><h1>${esc(cur ? cur.t : tx('No program information'))}</h1>${cur ? `<div class="bar"><i style="width:${pc * 100}%"></i></div><p><b>${span(cur)}</b>${next ? `<span>${tx('Next: {name}', { name: hm(next.s) + ' ' + esc(next.t) })}</span>` : ''}</p>` : ''}</div><div class="o-keys"><span><k>OK</k> ${tx('Channels')}</span><span><k>${ico('right')}</k> ${tx('Options')}</span><span><k>${ico('down')}</k> ${tx('Next channel')}</span></div>`;
   } else {
     const title = P.mode === 'archive' ? P.prog.t : P.it.t; const sub = P.mode === 'archive' ? P.ch.n + ', ' + hm(P.prog.s) : P.ep ? (P.season && P.seasons && P.seasons.length > 1 ? P.season.n + ', ' : '') + P.ep.t : [P.it.y, P.it.g].filter(Boolean).join(', ');
     const n = nextEp();
-    o.innerHTML = `<div class="o-now"><h1>${esc(title)}</h1><p><span>${esc(sub)}</span></p><div class="o-scrub">${ico(P.state === 'paused' ? 'play' : 'pause', 'pp')}<b class="t0"></b><div class="bar big"><i></i><u></u></div><b class="t1"></b></div></div><div class="o-keys"><span><k>OK</k> ${P.state === 'paused' ? 'Συνέχεια' : 'Παύση'}</span><span><k>${ico('left')}${ico('right')}</k> Μετακίνηση</span><span><k>${ico('down')}</k> Ήχος, υπότιτλοι${n ? ', επόμενο' : ''}</span></div>`; tickBar();
+    o.innerHTML = `<div class="o-now"><h1>${esc(title)}</h1><p><span>${esc(sub)}</span></p><div class="o-scrub">${ico(P.state === 'paused' ? 'play' : 'pause', 'pp')}<b class="t0"></b><div class="bar big"><i></i><u></u></div><b class="t1"></b></div></div><div class="o-keys"><span><k>OK</k> ${P.state === 'paused' ? tx('Resume') : tx('Pause')}</span><span><k>${ico('left')}${ico('right')}</k> ${tx('Skip|seek')}</span><span><k>${ico('down')}</k> ${n ? tx('Audio, subtitles, next') : tx('Audio, subtitles')}</span></div>`; tickBar();
   }
 }
 function tickBar() { const r = root(); const b = $('.o-scrub', r); if (!b || !be) return; const T = total(); const p = seekTo === null ? be.pos : seekTo; $('.t0', b).textContent = dur(p); $('.t1', b).textContent = T ? dur(T) : ''; const pc = T ? clamp(p / T, 0, 1) * 100 : 0; $('i', b).style.width = pc + '%'; $('u', b).style.left = pc + '%'; }
@@ -159,7 +160,7 @@ function fillList() {
     list.g = new VGrid({ height: 924, itemH: 100, gapY: 4, mid: true, cls: 'chl', render: (i) => channelRow(l[i]), cls2: (i) => (P.ch && l[i].id === P.ch.id ? 'sel' : ''), onFocus: debounce(() => epg.need(l.slice(Math.max(0, list && list.g ? list.g.i - 5 : 0), (list && list.g ? list.g.i : 0) + 6).map((c) => c.id)), 200), onPick: () => listKey('enter') }); list.l = l;
     body.appendChild(list.g.el); list.g.set(l.length, Math.max(0, l.findIndex((c) => c.id === P.ch.id)));
   } else {
-    const l = liveMenu(); head.innerHTML = '<b>Κατηγορίες</b>'; list.l = l;
+    const l = liveMenu(); head.innerHTML = `<b>${tx('Categories')}</b>`; list.l = l;
     list.g = new VGrid({ height: 924, itemH: 76, gapY: 4, mid: true, cls: 'cats', render: (i) => `<span>${esc(l[i].t)}</span><small>${l[i].n}</small>`, cls2: (i) => (l[i].id === P.genre ? 'sel' : ''), onPick: () => listKey('enter') });
     body.appendChild(list.g.el); list.g.set(l.length, Math.max(0, l.findIndex((c) => c.id === P.genre)));
   }
@@ -182,65 +183,66 @@ function listKey(k) {
 export async function channelMenu(c, o = {}) {
   const { cur } = epg.at(c.id); const sh = epg.getShift(c.id);
   const items = (o.before || []).concat([
-    cur && { t: 'Πληροφορίες εκπομπής', icon: 'info', v: 'info' }, cur && c.a && { t: 'Από την αρχή της εκπομπής', icon: 'replay', v: 'restart' },
-    { t: favs.has('itv', c.id) ? 'Βγάλ’ το από τα αγαπημένα' : 'Βάλ’ το στα αγαπημένα', icon: favs.has('itv', c.id) ? 'staron' : 'star', v: 'fav' },
-    { t: 'Μετακίνηση στη λίστα', icon: 'move', v: 'move' }, { t: 'Απενεργοποίηση καναλιού', icon: 'eyeoff', v: 'hide', danger: true }, { t: 'Απενεργοποίηση όλης της κατηγορίας', sub: genreTitle(c.g), icon: 'eyeoff', v: 'hidecat', danger: true },
-    { t: 'Διόρθωση ώρας προγράμματος', sub: sh ? (sh > 0 ? '+' : '') + sh + ' ώρες' : 'Σωστή ώρα', icon: 'guide', v: 'shift' }]).filter(Boolean);
+    cur && { t: tx('Program details'), icon: 'info', v: 'info' }, cur && c.a && { t: tx('Watch the program from the start'), icon: 'replay', v: 'restart' },
+    { t: favs.has('itv', c.id) ? tx('Remove from favorites') : tx('Add to favorites'), icon: favs.has('itv', c.id) ? 'staron' : 'star', v: 'fav' },
+    { t: tx('Move in the list'), icon: 'move', v: 'move' }, { t: tx('Hide channel'), icon: 'eyeoff', v: 'hide', danger: true }, { t: tx('Hide the whole category'), sub: genreTitle(c.g), icon: 'eyeoff', v: 'hidecat', danger: true },
+    { t: tx('Correct the guide time'), sub: shiftText(sh, tx('Time is correct')), icon: 'guide', v: 'shift' }]).filter(Boolean);
   const v = await menu({ title: c.n, items, side: true });
   if (v === 'info') { await programInfo(cur); return true; } if (v === 'restart') { playArchive(cur); return true; }
-  if (v === 'fav') { toast(favs.toggle('itv', c) ? 'Μπήκε στα αγαπημένα' : 'Βγήκε από τα αγαπημένα', { icon: 'star' }); return true; }
+  if (v === 'fav') { toast(favs.toggle('itv', c) ? tx('Added to favorites') : tx('Removed from favorites'), { icon: 'star' }); return true; }
   if (v === 'move') { const g = o.genre || (P.mode === 'live' ? P.genre : c.g); if (P.full) leave(); app.go('tidy', { ch: c.id, g }); return false; }
-  if (v === 'hide') { const playing = P.mode === 'live' && P.ch && P.ch.id === c.id; if (playing) { const l = visibleChannels(P.genre); if (l.length > 1) zap(1); else stop(); } hidden.set('itv', 'items', [{ id: c.id, t: c.n }], true); toast('Το ' + c.n + ' πήγε στα Απενεργοποιημένα, στην Τακτοποίηση.', { icon: 'eyeoff', ms: 4200 }); return true; }
-  if (v === 'hidecat') { if (!genreTitle(c.g)) return false; const n = visibleChannels(c.g).length; if (!(await confirm('Απενεργοποίηση της κατηγορίας «' + genreTitle(c.g) + '»;', n + ' κανάλια θα φύγουν από όλες τις λίστες. Θα τα βρεις στην Τακτοποίηση, στα Απενεργοποιημένα.', 'Απενεργοποίηση'))) return false; if (P.mode === 'live' && P.ch && P.ch.g === c.g) stop(); hidden.set('itv', 'cats', [{ id: c.g, t: genreTitle(c.g) }], true); if (P.genre === c.g) P.genre = '*'; return true; }
-  if (v === 'shift') { const opts = [-4, -3, -2, -1, 0, 1, 2, 3, 4]; const r = await menu({ title: 'Ώρα προγράμματος', sub: 'Αν οι εκπομπές στο ' + c.n + ' εμφανίζονται νωρίτερα ή αργότερα από το κανονικό, μετακίνησέ τες.', items: opts.map((x) => ({ t: x ? (x > 0 ? '+' : '') + x + (Math.abs(x) === 1 ? ' ώρα' : ' ώρες') : 'Σωστή ώρα', v: x, on: x === sh })) }); if (r !== null) epg.setShift(c.id, r); return true; }
+  if (v === 'hide') { const playing = P.mode === 'live' && P.ch && P.ch.id === c.id; if (playing) { const l = visibleChannels(P.genre); if (l.length > 1) zap(1); else stop(); } hidden.set('itv', 'items', [{ id: c.id, t: c.n }], true); toast(tx('{name} is now under Hidden, in Organize.', { name: c.n }), { icon: 'eyeoff', ms: 4200 }); return true; }
+  if (v === 'hidecat') { if (!genreTitle(c.g)) return false; const n = visibleChannels(c.g).length; if (!(await confirm(tx('Hide the category “{name}”?', { name: genreTitle(c.g) }), txn(n, '{n} channel will leave every list. You will find it in Organize, under Hidden.', '{n} channels will leave every list. You will find them in Organize, under Hidden.'), tx('Hide')))) return false; if (P.mode === 'live' && P.ch && P.ch.g === c.g) stop(); hidden.set('itv', 'cats', [{ id: c.g, t: genreTitle(c.g) }], true); if (P.genre === c.g) P.genre = '*'; return true; }
+  if (v === 'shift') { const opts = [-4, -3, -2, -1, 0, 1, 2, 3, 4]; const r = await menu({ title: tx('Guide time'), sub: tx('If programs on {name} appear earlier or later than they should, move them.', { name: c.n }), items: opts.map((x) => ({ t: shiftText(x, tx('Time is correct')), v: x, on: x === sh })) }); if (r !== null) epg.setShift(c.id, r); return true; }
   return false;
 }
-export const PIC = { auto: 'Αυτόματη, όπως το λέει η ροή', fit: 'Ολόκληρη, με μαύρες λωρίδες', fill: 'Γέμισμα οθόνης' };
+export const PIC = { auto: txk('Automatic, as the stream says'), fit: txk('Whole picture, with black bars'), fill: txk('Fill the screen') };
+export const shiftText = (x, none) => (x ? (x > 0 ? '+' : '−') + txn(Math.abs(x), '{n} hour', '{n} hours') : none);
 // Η επιλογή γλώσσας και ανάλυσης κρατιέται για το κανάλι, και για όλα τα επεισόδια της σειράς.
 const mine = () => (P.ch ? P.ch.id : P.it ? 'v' + P.it.type + P.it.id : 'x');
-const trackName = (t, i, what) => (langName(t.lang) || what + ' ' + (i + 1)) + (t.note ? ', ' + t.note + (t.ch === 6 ? ' 5.1' : t.ch === 8 ? ' 7.1' : '') + (/DTS|TrueHD/.test(t.note) ? ' (δεν υποστηρίζεται)' : '') : '');
+const trackName = (t, i, what) => (langName(t.lang) || what + ' ' + (i + 1)) + (t.note ? ', ' + t.note + (t.ch === 6 ? ' 5.1' : t.ch === 8 ? ' 7.1' : '') + (/DTS|TrueHD/.test(t.note) ? ' (' + tx('not supported') + ')' : '') : '');
 async function pickAudio() {
   const ses = sid;
-  const a = be.tracks().audio; if (a.length < 2) { toast(a.length ? 'Η ροή έχει μόνο ένα κομμάτι ήχου: ' + trackName(a[0], 0, 'Ήχος') : 'Η ροή δεν λέει ποια κομμάτια ήχου έχει.'); return; }
-  const r = await menu({ title: 'Γλώσσα ήχου', side: true, items: a.map((t, i) => ({ t: trackName(t, i, 'Ήχος'), v: t.i, on: t.on })) }); if (r === null || ses !== sid) return; const t = a.find((x) => x.i === r);
-  if (be.select('audio', r)) { learn(mine(), { al: langCode(t.lang) || undefined }); fmt = { ...fmt, ac: t.note, ch: t.ch }; toast('Ήχος: ' + trackName(t, a.indexOf(t), 'Ήχος'), { icon: 'check' }); } else toast('Η τηλεόραση δεν δέχτηκε αυτό το κομμάτι ήχου.');
+  const a = be.tracks().audio; if (a.length < 2) { toast(a.length ? tx('The stream has only one audio track: {name}', { name: trackName(a[0], 0, tx('Audio')) }) : tx('The stream does not say which audio tracks it has.')); return; }
+  const r = await menu({ title: tx('Audio language'), side: true, items: a.map((t, i) => ({ t: trackName(t, i, tx('Audio')), v: t.i, on: t.on })) }); if (r === null || ses !== sid) return; const t = a.find((x) => x.i === r);
+  if (be.select('audio', r)) { learn(mine(), { al: langCode(t.lang) || undefined }); fmt = { ...fmt, ac: t.note, ch: t.ch }; toast(tx('Audio: {name}', { name: trackName(t, a.indexOf(t), tx('Audio')) }), { icon: 'check' }); } else toast(tx('The TV did not accept this audio track.'));
 }
 async function pickSubs() {
   const ses = sid;
-  const x = be.tracks().text; if (!x.length) { toast('Αυτή η ροή δεν έχει υπότιτλους.'); return; }
-  const r = await menu({ title: 'Υπότιτλοι', side: true, items: [{ t: 'Χωρίς υπότιτλους', v: 'off', on: !subOn }].concat(x.map((t, i) => ({ t: trackName(t, i, 'Υπότιτλοι'), v: t.i, on: subOn === t.i })), { t: 'Μέγεθος', sub: SIZE[settings.subSize], icon: 'subs', v: 'size' }) });
-  if (r === null || ses !== sid) return; if (r === 'size') { const k = Object.keys(SIZE); const z = await menu({ title: 'Μέγεθος υπότιτλων', side: true, items: k.map((v) => ({ t: SIZE[v], v, on: v === settings.subSize })) }); if (z) { settings.subSize = z; subSize(); } return; }
-  be.select('text', r === 'off' ? null : r); subOn = r === 'off' ? null : r; $('#subs').textContent = ''; const t = x.find((y) => y.i === r); learn(mine(), { sl: r === 'off' ? 'off' : langCode(t.lang) || undefined }); toast(r === 'off' ? 'Υπότιτλοι κλειστοί' : 'Υπότιτλοι: ' + trackName(t, x.indexOf(t), 'Υπότιτλοι'), { icon: 'check' });
+  const x = be.tracks().text; if (!x.length) { toast(tx('This stream has no subtitles.')); return; }
+  const r = await menu({ title: tx('Subtitles'), side: true, items: [{ t: tx('No subtitles'), v: 'off', on: !subOn }].concat(x.map((t, i) => ({ t: trackName(t, i, tx('Subtitles')), v: t.i, on: subOn === t.i })), { t: tx('Size'), sub: tx(SIZE[settings.subSize]), icon: 'subs', v: 'size' }) });
+  if (r === null || ses !== sid) return; if (r === 'size') { const k = Object.keys(SIZE); const z = await menu({ title: tx('Subtitle size'), side: true, items: k.map((v) => ({ t: tx(SIZE[v]), v, on: v === settings.subSize })) }); if (z) { settings.subSize = z; subSize(); } return; }
+  be.select('text', r === 'off' ? null : r); subOn = r === 'off' ? null : r; $('#subs').textContent = ''; const t = x.find((y) => y.i === r); learn(mine(), { sl: r === 'off' ? 'off' : langCode(t.lang) || undefined }); toast(r === 'off' ? tx('Subtitles off') : tx('Subtitles: {name}', { name: trackName(t, x.indexOf(t), tx('Subtitles')) }), { icon: 'check' });
 }
-export const SIZE = { s: 'Μικροί', m: 'Κανονικοί', l: 'Μεγάλοι' };
+export const SIZE = { s: txk('Small'), m: txk('Medium'), l: txk('Large') };
 export function subSize() { $('#subs').className = settings.subSize; }
 async function pickQuality() {
   const live = P.mode === 'live'; const me = sid; const now_ = quality(fmt); root().classList.add('buffering');
   const [lv, vs] = await Promise.all([be.rates().length > 1 ? streamLevels(masterUrl || lastUrl, { 'User-Agent': lastUa || navigator.userAgent }) : { list: [] }, live ? channelVersions(P.ch) : P.it ? titleVersions(P.it) : []]); root().classList.remove('buffering'); if (me !== sid) return;
   const items = []; const want = know(mine()).q || 0;
-  if (lv.list.length > 1) { items.push({ t: 'Αυτόματα, η καλύτερη', sub: now_ && !want ? 'Τώρα ' + now_ : '', v: ['q', 0], on: !want }); lv.list.forEach((v) => items.push({ t: level(v), sub: v.h && v.bw ? (v.bw / 1e6).toFixed(1).replace('.', ',') + ' Mbps' : '', v: ['q', v.h || v.bw], on: want === (v.h || v.bw) })); }
+  if (lv.list.length > 1) { items.push({ t: tx('Automatic, the best'), sub: now_ && !want ? tx('Now {name}', { name: now_ }) : '', v: ['q', 0], on: !want }); lv.list.forEach((v) => items.push({ t: level(v), sub: v.h && v.bw ? nf(Math.round(v.bw / 1e5) / 10) + ' Mbps' : '', v: ['q', v.h || v.bw], on: want === (v.h || v.bw) })); }
   const self = live ? P.ch : P.it; vs.forEach((x) => items.push({ t: label(x.n || x.t).t, sub: x.n || x.t, icon: live ? 'live' : 'movie', v: ['x', x], on: x.id === self.id && lv.list.length < 2 }));
-  if (items.length < 2) { toast('Υπάρχει μόνο μία ανάλυση' + (now_ ? ': ' + now_ : '') + '. Ο πάροχος δεν δίνει άλλη.', { ms: 4500 }); return; }
-  const r = await menu({ title: 'Ανάλυση', side: true, items }); if (!r || me !== sid) return; const pos = live ? 0 : be.pos;
+  if (items.length < 2) { toast(now_ ? tx('There is only one resolution, {name}. The provider offers no other.', { name: now_ }) : tx('There is only one resolution. The provider offers no other.'), { ms: 4500 }); return; }
+  const r = await menu({ title: tx('Resolution'), side: true, items }); if (!r || me !== sid) return; const pos = live ? 0 : be.pos;
   if (r[0] === 'q') { learn(mine(), { q: r[1] || undefined }); again_(pos); return; } const x = r[1]; if (x.id === self.id) return;
   if (live) { const g = P.genre; playLive(x, { genre: g }); return; } if (!P.ep) { playVod(x, { start: pos }); return; }
-  try { const ss = await lib.source.seasons(x); const s = ss.find((y) => y.s === P.season.s); const eps = s && (await lib.source.episodes(s)); if (me !== sid) return; const e = eps && eps.find((y) => y.n === P.ep.n); if (e) playVod(x, { ep: e, season: s, seasons: ss, start: pos }); else toast('Αυτή η έκδοση δεν έχει το ίδιο επεισόδιο.'); } catch (e) { toast(explain(e)); }
+  try { const ss = await lib.source.seasons(x); const s = ss.find((y) => y.s === P.season.s); const eps = s && (await lib.source.episodes(s)); if (me !== sid) return; const e = eps && eps.find((y) => y.n === P.ep.n); if (e) playVod(x, { ep: e, season: s, seasons: ss, start: pos }); else toast(tx('This version does not have the same episode.')); } catch (e) { toast(explain(e)); }
 }
 // Ξανανοίγει την ίδια ροή με τις νέες επιλογές, από το ίδιο σημείο.
 function again_(pos) { seq++; clearTimeout(retryT); clearTimeout(stableT); if (be.state !== 'idle') { be.stop(); lastStop = Date.now(); } fmt = null; root().classList.add('buffering'); if (P.mode === 'live') tune(); else startVod(pos); }
 async function options() {
   const live = P.mode === 'live'; const ses = sid; const n = nextEp(); const tr = be ? be.tracks() : { audio: [], text: [] }; const a = tr.audio.find((t) => t.on) || tr.audio[0]; const s = tr.text.find((t) => t.i === subOn); const asp = (live && know(P.ch.id).asp) || settings.aspect;
-  const items = [n && { t: 'Επόμενο επεισόδιο', sub: n.ep.t, icon: 'next', v: 'next' },
-    { t: 'Γλώσσα ήχου', sub: a ? trackName(a, tr.audio.indexOf(a), 'Ήχος') + (tr.audio.length > 1 ? ', από ' + tr.audio.length : '') : 'Όπως το δίνει η ροή', icon: 'sound', v: 'audio' },
-    { t: 'Υπότιτλοι', sub: !tr.text.length ? 'Δεν υπάρχουν εδώ' : s ? trackName(s, tr.text.indexOf(s), 'Υπότιτλοι') : 'Κλειστοί, διαθέσιμοι ' + tr.text.length, icon: 'subs', v: 'text' },
-    { t: 'Ανάλυση', sub: facts().slice(0, 2).join(', ') || 'Ό,τι δίνει ο πάροχος', icon: 'settings', v: 'quality' }, { t: 'Εικόνα', sub: PIC[asp], icon: 'live', v: 'aspect' },
-    !live && { t: 'Από την αρχή', icon: 'replay', v: 'zero' }, live && { t: 'Πρόγραμμα όλων των καναλιών', icon: 'guide', v: 'guide' }, live && { t: 'Επιλογές καναλιού', sub: 'Αγαπημένο, σειρά, απενεργοποίηση', icon: 'star', v: 'chan' }].filter(Boolean);
+  const items = [n && { t: tx('Next episode'), sub: n.ep.t, icon: 'next', v: 'next' },
+    { t: tx('Audio language'), sub: a ? trackName(a, tr.audio.indexOf(a), tx('Audio')) + (tr.audio.length > 1 ? ', ' + tx('{n} available', { n: tr.audio.length }) : '') : tx('As the stream provides it'), icon: 'sound', v: 'audio' },
+    { t: tx('Subtitles'), sub: !tr.text.length ? tx('None here') : s ? trackName(s, tr.text.indexOf(s), tx('Subtitles')) : tx('Off, {n} available', { n: tr.text.length }), icon: 'subs', v: 'text' },
+    { t: tx('Resolution'), sub: facts().slice(0, 2).join(', ') || tx('Whatever the provider gives'), icon: 'settings', v: 'quality' }, { t: tx('Picture'), sub: tx(PIC[asp]), icon: 'live', v: 'aspect' },
+    !live && { t: tx('From the start'), icon: 'replay', v: 'zero' }, live && { t: tx('Guide for all channels'), icon: 'guide', v: 'guide' }, live && { t: tx('Channel options'), sub: tx('Favorite, order, hide'), icon: 'star', v: 'chan' }].filter(Boolean);
   const v = await menu({ title: live ? P.ch.n : P.it ? P.it.t : P.prog.t, side: true, items }); if (ses !== sid) return;
   if (v === 'chan') channelMenu(P.ch); else if (v === 'next') playVod(P.it, { ...n, seasons: P.seasons }); else if (v === 'zero') { startPos = 0; await be.seek(0); osd(); } else if (v === 'guide') { full(false); app.go('guide', { ch: P.ch.id }); }
   else if (v === 'audio') pickAudio(); else if (v === 'text') pickSubs(); else if (v === 'quality') pickQuality();
-  else if (v === 'aspect') { const r = await menu({ title: 'Εικόνα', side: true, sub: live ? 'Ισχύει μόνο γι’ αυτό το κανάλι.' : '', items: Object.keys(PIC).map((x) => ({ t: PIC[x], v: x, on: asp === x })) }); if (r && ses === sid) { if (live) learn(P.ch.id, { asp: r }); else settings.aspect = r; be.aspect(r); } }
+  else if (v === 'aspect') { const r = await menu({ title: tx('Picture'), side: true, sub: live ? tx('Applies to this channel only.') : '', items: Object.keys(PIC).map((x) => ({ t: tx(PIC[x]), v: x, on: asp === x })) }); if (r && ses === sid) { if (live) learn(P.ch.id, { asp: r }); else settings.aspect = r; be.aspect(r); } }
 }
-function digit(d) { digits = (digits + d).slice(-5); $('.p-num', root()).textContent = digits; clearTimeout(digT); digT = setTimeout(() => { const c = byNumber(+digits); const t = digits; digits = ''; const e = $('.p-num', root()); if (e) e.textContent = ''; if (c) { if (!visibleChannels(P.genre).includes(c)) P.genre = '*'; playLive(c); } else toast('Δεν υπάρχει κανάλι ' + t); }, 1500); }
+function digit(d) { digits = (digits + d).slice(-5); $('.p-num', root()).textContent = digits; clearTimeout(digT); digT = setTimeout(() => { const c = byNumber(+digits); const t = digits; digits = ''; const e = $('.p-num', root()); if (e) e.textContent = ''; if (c) { if (!visibleChannels(P.genre).includes(c)) P.genre = '*'; playLive(c); } else toast(tx('There is no channel {n}', { n: t })); }, 1500); }
 
 export function playKey(k) {
   if (list) return listKey(k);

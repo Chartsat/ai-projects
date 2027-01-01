@@ -2,7 +2,7 @@
 import asyncio,os,random,sys
 from playwright.async_api import async_playwright
 async def run(p,seed):
-    r=random.Random(seed); b=await p.chromium.launch(executable_path='/usr/bin/google-chrome'); c=await b.new_context(viewport={'width':1920,'height':1080}); pg=await c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)+(e.stack or '')[:400]))
+    r=random.Random(seed); b=await p.chromium.launch(executable_path='/usr/bin/google-chrome'); c=await b.new_context(viewport={'width':1920,'height':1080},locale='el-GR'); pg=await c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)+(e.stack or '')[:400]))
     await pg.goto('file://'+os.path.abspath('dist/app/index.html')+'?demo'); await pg.wait_for_function('window.kyma&&kyma.app.ready'); lost=0
     ks=['up','down','left','right']*6+['enter']*5+['hold']*2+['back']*2+['guide','list','info','chup','chdown','d3','playpause','ff','rw','stop','prev']
     for i in range(900):

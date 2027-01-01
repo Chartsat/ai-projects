@@ -24,8 +24,8 @@ async def keys(pg,s,w=60):
             elif c[0]=='W' and c[1:].isdigit(): await pg.wait_for_timeout(int(c[1:]))
             else: await pg.keyboard.press(K.get(c,c))
             await pg.wait_for_timeout(w)
-async def new(p):
-    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--autoplay-policy=no-user-gesture-required']); c=await b.new_context(viewport={'width':1920,'height':1080},timezone_id='Europe/Athens'); pg=await c.new_page(); pg.errs=[]
+async def new(p,locale='el-GR'):
+    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--autoplay-policy=no-user-gesture-required']); c=await b.new_context(viewport={'width':1920,'height':1080},locale=locale,timezone_id='Europe/Athens'); pg=await c.new_page(); pg.errs=[]
     pg.on('pageerror',lambda e:(pg.errs.append(str(e)),print('PAGEERR',e,(e.stack or '')[:500]))); await pg.goto(URL); await pg.wait_for_timeout(500); return b,pg
 async def login(pg,url=XP,u='nikos',pw='Te$t/12+3'):
     await keys(pg,'E W250'); await pg.fill('#modal input',url); await keys(pg,'Enter W60 E W300')

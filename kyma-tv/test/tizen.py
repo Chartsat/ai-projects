@@ -19,7 +19,7 @@ async def m():
             down(); up(svc=False); srv=[]
             async def start():
                 if not srv: srv.append(subprocess.Popen(['node','dist/app/service/index.js'],env={**os.environ,'KYMA_DEV':'1'},stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL))
-            b=await p.chromium.launch(executable_path='/usr/bin/google-chrome'); c=await b.new_context(viewport={'width':1920,'height':1080}); pg=await c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)+(e.stack or '')[:300]))
+            b=await p.chromium.launch(executable_path='/usr/bin/google-chrome'); c=await b.new_context(viewport={'width':1920,'height':1080},locale='el-GR'); pg=await c.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)+(e.stack or '')[:300]))
             await pg.expose_function('startSvc',start); await pg.add_init_script(SIM.replace('%VER%',ver)); 
             if ver=='9.0': await pg.add_init_script("new MutationObserver((m,o)=>{if(!document.head)return;o.disconnect();const s=document.createElement('script');s.type='importmap';s.textContent=JSON.stringify({imports:{'wrt:service':'data:text/javascript,'+encodeURIComponent('export class Service{constructor(i){this.i=i}start(){__launch.push(\"wrt \"+this.i);return startSvc()}}')}});document.head.prepend(s)}).observe(document,{childList:true,subtree:true})")
             await pg.goto(URL); await pg.wait_for_timeout(600)

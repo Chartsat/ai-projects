@@ -1,10 +1,11 @@
 // Σφάλματα με μήνυμα που λέει τι έγινε και τι να κάνεις.
+import { tx, txk } from './i18n.js';
 export class SourceError extends Error { constructor(kind, message) { super(message); this.kind = kind; } }
 const TEXT = {
-  service: 'Η υπηρεσία της εφαρμογής δεν ξεκίνησε στην τηλεόραση. Κλείσε την τηλεόραση από την πρίζα για 10 δευτερόλεπτα και άνοιξε ξανά το Kyma TV.',
-  timeout: 'Ο διακομιστής άργησε να απαντήσει. Δοκίμασε ξανά σε λίγο.',
-  network: 'Δεν βρέθηκε ο διακομιστής. Έλεγξε τη διεύθυνση και τη σύνδεση της τηλεόρασης στο internet.',
-  tls: 'Το πιστοποιητικό ασφαλείας του διακομιστή δεν είναι έγκυρο. Μπορείς να το επιτρέψεις από τις Ρυθμίσεις.',
-  'bad-url': 'Η διεύθυνση δεν είναι σωστή.',
+  service: txk('The app’s background service did not start. Unplug the TV for 10 seconds, then open Kyma TV again.'),
+  timeout: txk('The server took too long to reply. Try again in a little while.'),
+  network: txk('The server was not found. Check the address and the TV’s internet connection.'),
+  tls: txk('The server’s security certificate is not valid. You can allow it in Settings.'),
+  'bad-url': txk('The address is not valid.'),
 };
-export function explain(e) { return e instanceof SourceError ? e.message : TEXT[e && e.kind] || TEXT[e && e.message] || 'Κάτι πήγε στραβά: ' + (e && e.message || e); }
+export function explain(e) { if (e instanceof SourceError) return e.message; const m = TEXT[e && e.kind] || TEXT[e && e.message]; return m ? tx(m) : tx('Something went wrong: {error}', { error: (e && e.message) || e }); }

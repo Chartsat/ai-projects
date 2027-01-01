@@ -1,6 +1,7 @@
 // Πρόγραμμα καναλιών. Ενώνει ό,τι δίνει ο πάροχος (μαζικά, ανά κανάλι, ανά ημέρα) με προαιρετικό
 // XMLTV, το καθαρίζει από επικαλύψεις και το κρατά στην τηλεόραση ώστε να φαίνεται αμέσως.
 import { Bus, Pool, now, dayStart, dateStr } from './util.js';
+import { tx } from './i18n.js';
 import { S, get, put, settings } from './store.js';
 import { lib, visibleChannels, bus } from './library.js';
 import { nameKeys } from './shared/match.js';
@@ -53,7 +54,7 @@ export function programs(id) {
   let m = memo.get(id);
   if (!m) {
     const s = shiftOf(id);
-    m = (data.get(id) || []).map((p) => ({ s: p[0] + s, e: p[1] + s, t: p[2] || 'Χωρίς τίτλο', d: p[3], id: p[4], a: p[5], ch: id }));
+    m = (data.get(id) || []).map((p) => ({ s: p[0] + s, e: p[1] + s, t: p[2] || tx('Untitled'), d: p[3], id: p[4], a: p[5], ch: id }));
     memo.set(id, m);
   }
   return m;

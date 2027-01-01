@@ -1,4 +1,5 @@
 // Ένα κοινό περιβάλλον για το AVPlay της Samsung και για το <video> του υπολογιστή (δοκιμές).
+import { lang, tx } from './i18n.js';
 import { Bus, isTizen, h } from './util.js';
 import { settings } from './store.js';
 import { langCode } from './quality.js';
@@ -76,7 +77,7 @@ class AV extends Bus {
       if (want !== 'auto') pick = fine.find((t) => isLang(t.lang, want)); if (!pick && on && /DTS|TrueHD/.test(on.note)) pick = fine.find((t) => t.lang === on.lang) || fine[0];
       if (pick && (!on || pick.i !== on.i) && this.select('audio', pick.i)) { out.ac = pick.note; out.lang = pick.lang; if (on && /DTS|TrueHD/.test(on.note)) out.swapped = on.note; }
       if (!fine.length && tr.audio.length) out.mute = tr.audio[0].note;
-      const sl = this.o.subLang || settings.subLang; const sub = sl !== 'off' && (this.o.subLang || !isLang(out.lang, sl)) ? tr.text.find((t) => isLang(t.lang, sl)) : null; if (tr.text.length) { this.select('text', sub ? sub.i : null); out.sub = sub ? sub.i : null; }
+      const sl = this.o.subLang || (settings.subLang === 'auto' ? lang : settings.subLang); const sub = sl !== 'off' && (this.o.subLang || !isLang(out.lang, sl)) ? tr.text.find((t) => isLang(t.lang, sl)) : null; if (tr.text.length) { this.select('text', sub ? sub.i : null); out.sub = sub ? sub.i : null; }
     }
     this.emit('info', out);
   }
@@ -120,7 +121,7 @@ class Sample extends Bus {
   constructor() { super(); this.state = 'idle'; this.pos = 0; this.length = 0; }
   open(url, o = {}) {
     this.stop(); this.state = 'opening'; this.emit('state', 'opening'); this.pos = o.start || 0; this.length = o.live ? 0 : (o.length || 5400);
-    this.el = h('<div class="sample"><i></i><i></i><i></i><b>Δείγμα χωρίς βίντεο</b></div>'); document.body.prepend(this.el);
+    this.el = h(`<div class="sample"><i></i><i></i><i></i><b>${tx('Sample without video')}</b></div>`); document.body.prepend(this.el);
     this.w = setTimeout(() => { this.play(); this.emit('buffer', false); }, 500);
   }
   play() { clearInterval(this.t); this.state = 'playing'; this.emit('state', 'playing'); this.t = setInterval(() => { this.pos += 0.5; this.emit('time', this.pos); if (this.length && this.pos >= this.length) { clearInterval(this.t); this.emit('end'); } }, 500); }

@@ -15,10 +15,20 @@ async function hugeEpg(res) {
 // Ξεχωριστή λίστα XMLTV, συμπιεσμένη και με λατινικά ονόματα, για τα κανάλια που ο πάροχος αφήνει χωρίς πρόγραμμα.
 function extraEpg() { const t0 = Math.floor(Date.now() / 3600000) * 3600; let o = '<?xml version="1.0" encoding="UTF-8"?><tv>'; [['mp.gr', 'ΜΠΟΥΖΟΥΚΙ HD'], ['rithmos.gr', 'Ρυθμός'], ['allo.gr', 'Άλλο κανάλι']].forEach(([id, n]) => { o += `<channel id="${id}"><display-name lang="el">${n}</display-name></channel>`; for (let i = -2; i < 30; i++) o += `<programme start="${when(t0 + i * 3600)}" stop="${when(t0 + i * 3600 + 3600)}" channel="${id}"><title lang="el">Εκπομπή &amp; μουσική ${i}</title><desc><![CDATA[Περιγραφή <${i}>]]></desc></programme>`; }); return zlib.gzipSync(o + '</tv>'); }
 let bigV = null; const big = () => bigV || (bigV = JSON.stringify(Array.from({ length: 120000 }, (_, i) => ({ num: i + 1, name: 'Ταινία ' + i + ' (20' + String(i % 27).padStart(2, '0') + ')', stream_type: 'movie', stream_id: 100000 + i, stream_icon: 'http://127.0.0.1:1/p/' + i + '.jpg', rating: String((i % 100) / 10), rating_5based: 2, added: String(1700000000 + i), category_id: String(1 + (i % 120)), container_extension: 'mkv', custom_sid: null, direct_source: '' }))));
+// Η ίδια ύλη ως λίστα M3U, με κανάλια, ταινίες και σειρές μαζί.
+function list() {
+  const at = `http://127.0.0.1:${PORT}`; const c = `${encodeURIComponent(U)}/${encodeURIComponent(P)}`; const cats = (a) => Object.fromEntries(api({ action: a }).map((x) => [x.category_id, x.category_name])); const q = (v) => String(v).replace(/"/g, '');
+  const G = cats('get_live_categories'); const M = cats('get_vod_categories'); const Z = cats('get_series_categories'); let o = `#EXTM3U url-tvg="${at}/xmltv.php?username=${U}&password=${encodeURIComponent(P)}&past=1"\r\n`;
+  CH.forEach((x) => { o += `#EXTINF:-1 tvg-id="${x.epg_channel_id || ''}" tvg-logo="${q(x.stream_icon)}" group-title="${q(G[x.category_id])}"${x.tv_archive ? ' catchup="xc" catchup-days="3"' : ''},${x.name}\r\n${at}/live/${c}/${x.stream_id}.ts\r\n`; });
+  api({ action: 'get_vod_streams' }).forEach((x) => { o += `#EXTINF:-1 tvg-logo="${q(x.stream_icon)}" group-title="${q(M[x.category_id])}",${x.name} (${x.year})\n${at}/movie/${c}/${x.stream_id}.mkv\n`; });
+  api({ action: 'get_series' }).slice(0, 12).forEach((x) => { const e = api({ action: 'get_series_info', series_id: x.series_id }).episodes; Object.keys(e).forEach((s) => e[s].forEach((y) => { o += `#EXTINF:-1 tvg-logo="${q(x.cover)}" group-title="${q(Z[x.category_id])}",${x.name} S0${s} E0${y.episode_num}\n${at}/series/${c}/${y.id}.mp4\n`; })); });
+  return o;
+}
 http.createServer((req, res) => {
   const u = new URL(req.url, 'http://x'); const q = Object.fromEntries(u.searchParams); const cors = { 'Access-Control-Allow-Origin': '*' };
   const send = (c, b, t = 'application/json') => { res.writeHead(c, { 'Content-Type': t, ...cors }); res.end(typeof b === 'string' ? b : JSON.stringify(b)); };
   if (u.pathname === '/_seen') return send(200, seen);
+  if (u.pathname === '/list.m3u') return send(200, list(), 'audio/x-mpegurl'); if (u.pathname === '/page.html') return send(200, '<html>no</html>', 'text/html'); if (u.pathname === '/dead.m3u') return send(404, '');
   if (u.pathname === '/epg.xml.gz') { res.writeHead(200, { 'Content-Type': 'application/gzip' }); return res.end(extraEpg()); }
   const m = /^\/(live|movie|series|timeshift)\/([^/]+)\/([^/]+)\/(.+)$/.exec(u.pathname);
   if (m) {
@@ -31,7 +41,7 @@ http.createServer((req, res) => {
   seen.push({ a: u.pathname + ' ' + (q.action || ''), ua: req.headers['user-agent'] });
   if (q.username !== U || q.password !== P) return send(200, { user_info: { auth: 0 } });
   if (u.pathname === '/xmltv.php') {
-    if (MODE === 'noepg') return send(404, ''); if (HUGE) return hugeEpg(res); const t = Date.now() / 1000; const all = programs(t - 3600, t + 168 * 3600); let o = '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE tv SYSTEM "xmltv.dtd"><tv>'; const has = CH.filter((c) => c.epg_channel_id);
+    if (MODE === 'noepg') return send(404, ''); if (HUGE) return hugeEpg(res); const t = Date.now() / 1000; const all = programs(t - (q.past ? 48 : 1) * 3600, t + 168 * 3600); let o = '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE tv SYSTEM "xmltv.dtd"><tv>'; const has = CH.filter((c) => c.epg_channel_id);
     has.forEach((c) => { o += `<channel id="${c.epg_channel_id}"><display-name>${x(c.name)}</display-name></channel>`; }); has.forEach((c) => (all[c.stream_id] || []).forEach((p) => { o += `<programme start="${when(p[0])}" stop="${when(p[1])}" start_timestamp="${p[0]}" channel="${c.epg_channel_id}" ><title>${x(p[2])}</title><desc>${x(p[3])}</desc></programme>`; })); return send(200, o + '</tv>', 'text/xml');
   }
   switch (q.action) {

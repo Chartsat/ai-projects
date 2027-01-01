@@ -1,11 +1,11 @@
 {
   "name": "kyma-tv",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "private": true,
-  "description": "Πρόγραμμα αναπαραγωγής για τηλεοράσεις Samsung με Tizen",
+  "description": "IPTV player for Samsung Tizen TVs: M3U, Xtream, TV guide, catch-up",
   "scripts": {
     "build": "node build.mjs --min",
-    "test": "node test/unit.mjs",
+    "test": "node test/unit.mjs && node test/words.mjs",
     "package": "npm run build && cd dist/app && zip -q -r -X -FS ../KymaTV.wgt .",
     "preview": "npm run build && node preview.mjs"
   },

@@ -6,12 +6,13 @@ import { playLive, playArchive, channelMenu, P, logo } from '../play.js';
 import { programInfo, canReplay } from '../ui/program.js';
 import { menu } from '../ui/modal.js';
 import { app } from '../app.js';
+import { tx, txn, span } from '../i18n.js';
 const ROW = 98; const ROWS = 7; const CH = 250; const W = 1920 - 104 - CH; const SPAN = 150 * 60; const PX = W / SPAN; const STEP = 1800;
 const floor = (t) => Math.floor(t / STEP) * STEP;
 export class Guide {
   constructor({ ch } = {}) {
     const m = app.mem.guide || (app.mem.guide = { g: '*' }); this.m = m; this.zone = 1; this.tb = 0; this.row = 0; this.top = 0; this.t = now(); this.win = floor(now() - 900); this.rows = new Map(); this.ver = 0;
-    this.el = h(`<section class="guide"><div class="g-head"><div class="g-info"></div></div><div class="g-tools"><div class="sel" data-t="0"></div><div class="sel" data-t="1"></div><div class="g-src"></div></div><div class="g-time"><div class="g-tin"></div></div><div class="g-body" style="height:${ROW * ROWS}px"><div class="g-in"></div></div><div class="g-now"><b>Τώρα</b></div></section>`);
+    this.el = h(`<section class="guide"><div class="g-head"><div class="g-info"></div></div><div class="g-tools"><div class="sel" data-t="0"></div><div class="sel" data-t="1"></div><div class="g-src"></div></div><div class="g-time"><div class="g-tin"></div></div><div class="g-body" style="height:${ROW * ROWS}px"><div class="g-in"></div></div><div class="g-now"><b>${tx('Now')}</b></div></section>`);
     if (P.mode === 'live' && P.ch) { ch = ch || P.ch.id; if (P.genre) m.g = P.genre; }
     this.list(ch || m.ch); this.off = epg.ebus.on('change', () => { this.ver++; this.draw(); }); this.off2 = epg.ebus.on('status', () => this.tools()); this.fetch = debounce(() => this.need(), 180);
     this.el.addEventListener('click', (e) => { const c = e.target.closest('.gc'); const t = e.target.closest('[data-t]'); if (t) { this.zone = 0; this.tb = +t.dataset.t; this.key('enter'); } else if (c) { this.zone = 1; this.row = +c.closest('.gr').dataset.i; this.t = Math.max(+c.dataset.s, this.win) + 1; this.draw(); this.key('enter'); } });
@@ -32,21 +33,21 @@ export class Guide {
       const c = this.l[i]; let r = this.rows.get(i); const key = this.win + '|' + this.ver + '|' + Math.floor(t / 60) + (i === this.row && this.on && this.zone ? '|' + f.s : '');
       if (!r) { r = h(`<div class="gr" data-i="${i}" style="top:${i * ROW}px;height:${ROW}px"></div>`); inn.appendChild(r); this.rows.set(i, r); }
       if (r._k === key) continue; r._k = key;
-      r.innerHTML = `<div class="gl"><em>${chNum(c)}</em><div class="lg">${logo(c, 1)}</div></div>` + this.cells(c.id).map((p) => { const x = Math.max(0, p.s - this.win) * PX; const w = (Math.min(p.e, this.win + SPAN) - Math.max(p.s, this.win)) * PX - 4; const live = p.s <= t && p.e > t; const foc = this.on && this.zone && i === this.row && f && p.s === f.s; const cls = `gc ${p.gap ? 'gap' : ''} ${live ? 'live' : p.e <= t ? 'past' : ''} ${foc ? 'foc' : ''}`; if (w < 3) return ''; return `<div class="${cls}" data-s="${p.s}" style="left:${CH + x}px;width:${w}px">${p.gap ? (w > 200 ? '<span>Χωρίς πρόγραμμα</span>' : '') : w > 46 ? `<strong>${esc(p.t)}</strong>${w > 130 ? `<small>${hm(p.s)} έως ${hm(p.e)}${w > 230 ? (epg.reminders.has(p) ? ico('bell') : '') + (canReplay(p) ? ico('replay') : '') : ''}</small>` : ''}` : ''}</div>`; }).join('');
+      r.innerHTML = `<div class="gl"><em>${chNum(c)}</em><div class="lg">${logo(c, 1)}</div></div>` + this.cells(c.id).map((p) => { const x = Math.max(0, p.s - this.win) * PX; const w = (Math.min(p.e, this.win + SPAN) - Math.max(p.s, this.win)) * PX - 4; const live = p.s <= t && p.e > t; const foc = this.on && this.zone && i === this.row && f && p.s === f.s; const cls = `gc ${p.gap ? 'gap' : ''} ${live ? 'live' : p.e <= t ? 'past' : ''} ${foc ? 'foc' : ''}`; if (w < 3) return ''; return `<div class="${cls}" data-s="${p.s}" style="left:${CH + x}px;width:${w}px">${p.gap ? (w > 200 ? `<span>${tx('No guide data')}</span>` : '') : w > 46 ? `<strong>${esc(p.t)}</strong>${w > 130 ? `<small>${span(p)}${w > 230 ? (epg.reminders.has(p) ? ico('bell') : '') + (canReplay(p) ? ico('replay') : '') : ''}</small>` : ''}` : ''}</div>`; }).join('');
     }
     let th = ''; for (let x = Math.ceil(this.win / STEP) * STEP; x < this.win + SPAN; x += STEP) th += `<span style="left:${CH + (x - this.win) * PX}px">${hm(x)}</span>`; $('.g-tin', this.el).innerHTML = th;
     const nl = $('.g-now', this.el); const vis = t >= this.win && t < this.win + SPAN; nl.style.display = vis && n ? '' : 'none'; nl.style.transform = `translate3d(${CH + (t - this.win) * PX}px,0,0)`; this.tools(); this.info(f);
-    if (!n) inn.innerHTML = '<div class="empty"><h2>Δεν υπάρχουν κανάλια εδώ</h2><p>Διάλεξε άλλη κατηγορία ή επανέφερε κανάλια από το Τακτοποίηση.</p></div>';
+    if (!n) inn.innerHTML = `<div class="empty"><h2>${tx('There are no channels here')}</h2><p>${tx('Choose another category or restore channels from Organize.')}</p></div>`;
   }
   tools() {
-    const mid = this.win + SPAN / 2; const d = dayStart(mid) === dayStart(now()) && Math.abs(this.win - floor(now() - 900)) < 3 * 3600 ? 'Σήμερα' : dayName(mid); const s = epg.stat; const x = this.el.querySelectorAll('.g-tools .sel');
+    const mid = this.win + SPAN / 2; const d = dayStart(mid) === dayStart(now()) && Math.abs(this.win - floor(now() - 900)) < 3 * 3600 ? tx('Today') : dayName(mid); const s = epg.stat; const x = this.el.querySelectorAll('.g-tools .sel');
     x[0].innerHTML = `<span>${d}</span>${ico('down')}`; x[1].innerHTML = `${ico('filter')}<span>${esc(genreTitle(this.m.g))}</span>`; x.forEach((e, i) => e.classList.toggle('foc', !!this.on && !this.zone && this.tb === i));
-    $('.g-src', this.el).innerHTML = s.bulk === 'busy' || s.xml === 'busy' ? '<i class="spin"></i>Ενημερώνεται το πρόγραμμα' : s.bulk === 'fail' && s.xml !== 'ok' ? 'Το πρόγραμμα δεν ανανεώθηκε' : '';
+    $('.g-src', this.el).innerHTML = s.bulk === 'busy' || s.xml === 'busy' ? '<i class="spin"></i>' + tx('Updating the guide') : s.bulk === 'fail' && s.xml !== 'ok' ? tx('The guide was not updated') : '';
   }
   info(p) {
-    const b = $('.g-info', this.el); const c = this.l[this.row]; if (!c) { b.innerHTML = ''; return; } if (!p || p.gap) { b.innerHTML = `<h1>${esc(c.n)}</h1><p class="when">Δεν υπάρχει πρόγραμμα γι’ αυτή την ώρα.</p>`; return; }
-    const t = now(); const st = p.s <= t && p.e > t ? 'Παίζει τώρα, τελειώνει σε ' + mins(Math.max(1, (p.e - t) / 60)) : p.s > t ? (p.s - t < 6 * 3600 ? 'Ξεκινά σε ' + mins(Math.max(1, (p.s - t) / 60)) : '') : canReplay(p) ? 'Διαθέσιμο για replay' : 'Τελείωσε';
-    b.innerHTML = `<h1>${esc(p.t)}</h1><p class="when"><b>${dayName(p.s)}, ${hm(p.s)} έως ${hm(p.e)}</b><span>${esc(c.n)}</span><i>${st}</i></p><p class="desc">${esc(p.d)}</p>`;
+    const b = $('.g-info', this.el); const c = this.l[this.row]; if (!c) { b.innerHTML = ''; return; } if (!p || p.gap) { b.innerHTML = `<h1>${esc(c.n)}</h1><p class="when">${tx('There is no guide data for this time.')}</p>`; return; }
+    const t = now(); const st = p.s <= t && p.e > t ? tx('On now, ends in {time}', { time: mins(Math.max(1, (p.e - t) / 60)) }) : p.s > t ? (p.s - t < 6 * 3600 ? tx('Starts in {time}', { time: mins(Math.max(1, (p.s - t) / 60)) }) : '') : canReplay(p) ? tx('Available to replay') : tx('Ended');
+    b.innerHTML = `<h1>${esc(p.t)}</h1><p class="when"><b>${dayName(p.s)}, ${span(p)}</b><span>${esc(c.n)}</span><i>${st}</i></p><p class="desc">${esc(p.d)}</p>`;
   }
   need() { const ids = this.l.slice(this.top, this.top + ROWS).map((c) => c.id); if (Math.abs(this.win - now()) < 4 * 3600) epg.need(ids); const a = this.win; const b = this.win + SPAN; if (a < now() - 1800) epg.needDay(ids, a); if (b > now() + 20 * 3600) epg.needDay(ids, b); }
   limits() { const c = this.l[this.row]; return [now() - (c && c.a ? Math.min(168, c.a) : 0) * 3600 - 1, dayStart(addDays(now(), 7)) + 86400]; }
@@ -68,8 +69,8 @@ export class Guide {
     if (k === 'guide' || k === 'd0') { this.zone = 1; this.jump(now()); return true; } return false;
   }
   async pickDay() {
-    const items = [{ t: 'Τώρα', icon: 'live', v: 'now' }, { t: 'Απόψε στις 21:00', v: dayStart(now()) + 21 * 3600 }]; for (let i = -2; i < 7; i++) { if (i === 0) continue; const d = dayStart(addDays(now(), i)); items.push({ t: dayName(d + 3600), v: d + (i < 0 ? 20 : 20) * 3600 }); } items.sort((a, b) => (a.v === 'now' ? now() : a.v) - (b.v === 'now' ? now() : b.v));
-    const v = await menu({ title: 'Πήγαινε σε', items, at: items.findIndex((i) => i.v === 'now') }); if (v === null) return; this.zone = 1; this.jump(v === 'now' ? now() : v);
+    const items = [{ t: tx('Now'), icon: 'live', v: 'now' }, { t: tx('Tonight at {time}', { time: hm(dayStart(now()) + 21 * 3600) }), v: dayStart(now()) + 21 * 3600 }]; for (let i = -2; i < 7; i++) { if (i === 0) continue; const d = dayStart(addDays(now(), i)); items.push({ t: dayName(d + 3600), v: d + (i < 0 ? 20 : 20) * 3600 }); } items.sort((a, b) => (a.v === 'now' ? now() : a.v) - (b.v === 'now' ? now() : b.v));
+    const v = await menu({ title: tx('Go to'), items, at: items.findIndex((i) => i.v === 'now') }); if (v === null) return; this.zone = 1; this.jump(v === 'now' ? now() : v);
   }
-  async pickGenre() { const l = liveMenu(); const v = await menu({ title: 'Ποια κανάλια;', items: l.map((g) => ({ t: g.t, sub: g.n + ' κανάλια', v: g.id, on: g.id === this.m.g })) }); if (v === null) return; this.m.g = v; this.row = 0; this.zone = 1; this.list(null); this.ver++; this.draw(); this.fetch(); }
+  async pickGenre() { const l = liveMenu(); const v = await menu({ title: tx('Which channels?'), items: l.map((g) => ({ t: g.t, sub: txn(g.n, '{n} channel', '{n} channels'), v: g.id, on: g.id === this.m.g })) }); if (v === null) return; this.m.g = v; this.row = 0; this.zone = 1; this.list(null); this.ver++; this.draw(); this.fetch(); }
 }

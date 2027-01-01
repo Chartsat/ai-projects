@@ -15,7 +15,7 @@ import { variants } from '../src/shared/hls.js';
 
 const PORT = Number((typeof process !== 'undefined' && process.env && process.env.KYMA_PORT) || 18477);
 const DEV = !!(typeof process !== 'undefined' && process.env && process.env.KYMA_DEV);
-const PROTO = 1;
+const PROTO = 2;
 const agents = {
   'http:': new http.Agent({ keepAlive: true, maxSockets: 6 }),
   'https:': new https.Agent({ keepAlive: true, maxSockets: 6 }),
@@ -89,6 +89,29 @@ async function text(url, opt) {
   });
 }
 
+// Μεγάλα αρχεία κειμένου, συμπιεσμένα ή όχι, χωρίς να μπουν ποτέ ολόκληρα στη μνήμη.
+async function flow(url, b, onText) {
+  const r = await open(url, { headers: { 'User-Agent': b.ua || 'KymaTV', Accept: '*/*', 'Accept-Encoding': 'gzip' }, timeout: b.timeout || 240000, insecure: b.insecure }, 0);
+  if (r.res.statusCode >= 400) { r.stop(); throw fail(r.res.statusCode === 401 || r.res.statusCode === 403 ? 'auth' : 'http', 'HTTP ' + r.res.statusCode); }
+  return new Promise((resolve, reject) => {
+    const dec = new StringDecoder('utf8'); let first = true; let size = 0;
+    const bad = (e) => { r.stop(); reject(e.kind ? e : fail('network', e.code || e.message)); };
+    const give = (t) => { try { onText(t); } catch (e) { bad(e); } };
+    const read = (s) => { s.on('data', (c) => { size += c.length; give(dec.write(c)); }); s.on('end', () => { give(dec.end()); resolve(size); }); };
+    const src = decoded(r.res);
+    src.on('error', bad); r.res.on('error', bad); r.res.on('aborted', () => bad(fail('network', 'connection cut')));
+    src.once('data', (c) => {
+      first = false; src.pause(); src.unshift(c);
+      if (c[0] === 0x1f && c[1] === 0x8b) { const z = src.pipe(zlib.createGunzip()); z.on('error', bad); read(z); } else { read(src); src.resume(); }
+    });
+    src.once('end', () => { if (first) resolve(0); });
+  });
+}
+async function lines(url, b, onLine) {
+  let rest = ''; const size = await flow(url, b, (t) => { const a = (rest + t).split('\n'); rest = a.pop(); if (rest.length > 1e6) throw fail('not-m3u', 'line too long'); a.forEach(onLine); }); if (rest) onLine(rest);
+  log('playlist ' + size + 'b');
+}
+
 // Το πρόγραμμα όλων των καναλιών δίνεται σε κομμάτια, για να μη κολλά η οθόνη όσο το διαβάζει.
 let held = null;
 function split(map, size) {
@@ -99,9 +122,9 @@ function split(map, size) {
 async function part(b) { if (!held || held.id !== b.id || !held.list[b.i]) throw fail('gone', 'no such part'); const s = held.list[b.i]; held.list[b.i] = ''; if (b.i === held.list.length - 1) held = null; return s; }
 async function free() { forget(); held = null; return '{}'; }
 
-/* ---------- Xtream ---------- */
+/* ---------- Xtream και M3U ---------- */
 async function xtream(b) {
-  const r = await xc(b, async (url, timeout) => {
+  const r = await xc(b, b.m3u ? (url, onLine) => lines(url, b, onLine) : async (url, timeout) => {
     const t = await text(url, { headers: { 'User-Agent': b.ua || 'KymaTV', Accept: '*/*', 'Accept-Encoding': 'gzip, deflate' }, timeout: timeout || 20000, insecure: b.insecure });
     log('xtream ' + b.op + (b.kind ? ' ' + b.kind : '') + ' ' + t.status + ' ' + t.text.length + 'b');
     if (t.status === 401 || t.status === 403) throw fail('auth', 'HTTP ' + t.status);
@@ -167,43 +190,24 @@ async function xmltv(b) {
     count++;
     for (const h of hit) (out[h] = out[h] || []).push(row);
   }
-  const r = await open(b.url, { headers: { 'User-Agent': b.ua || 'KymaTV', Accept: '*/*', 'Accept-Encoding': 'gzip' }, timeout: b.timeout || 240000, insecure: b.insecure }, 0);
-  if (r.res.statusCode >= 400) { r.stop(); throw fail('http', 'HTTP ' + r.res.statusCode); }
-  await new Promise((resolve, reject) => {
-    const dec = new StringDecoder('utf8');
-    let buf = ''; const open_ = /<(channel|programme)[\s>]/g;
-    let sawXml = false;
-    const bad = (e) => { r.stop(); reject(e.kind ? e : fail('network', e.code || e.message)); };
-    function feed(str) {
-      buf += str;
-      let pos = 0;
-      for (;;) {
-        open_.lastIndex = pos;
-        const m = open_.exec(buf);
-        if (!m) { buf = buf.slice(Math.max(pos, buf.length - 16)); break; }
-        sawXml = true;
-        const close = '</' + m[1] + '>';
-        const end = buf.indexOf(close, m.index);
-        if (end < 0) { buf = buf.slice(m.index); if (buf.length > 4e6) buf = ''; break; }
-        take(m[1], buf.slice(m.index, end));
-        pos = end + close.length;
-      }
+  let buf = ''; const open_ = /<(channel|programme)[\s>]/g; let sawXml = false;
+  await flow(b.url, b, (str) => {
+    buf += str;
+    let pos = 0;
+    for (;;) {
+      open_.lastIndex = pos;
+      const m = open_.exec(buf);
+      if (!m) { buf = buf.slice(Math.max(pos, buf.length - 16)); break; }
+      sawXml = true;
+      const close = '</' + m[1] + '>';
+      const end = buf.indexOf(close, m.index);
+      if (end < 0) { buf = buf.slice(m.index); if (buf.length > 4e6) buf = ''; break; }
+      take(m[1], buf.slice(m.index, end));
+      pos = end + close.length;
     }
-    const src = decoded(r.res);
-    src.on('error', bad); r.res.on('error', bad); r.res.on('aborted', () => bad(fail('network', 'connection cut')));
-    src.once('data', (first) => {
-      src.pause();
-      src.unshift(first);
-      const gz = first[0] === 0x1f && first[1] === 0x8b;
-      const s = gz ? src.pipe(zlib.createGunzip()) : src;
-      if (gz) s.on('error', bad);
-      s.on('data', (c) => feed(dec.write(c)));
-      s.on('end', () => { feed(dec.end()); if (sawXml) resolve(); else bad(fail('not-xmltv', 'not xmltv')); });
-      if (!gz) src.resume();
-    });
-    src.once('end', () => { if (!sawXml) setTimeout(() => bad(fail('not-xmltv', 'empty')), 50); });
   });
-  log('xmltv ' + total + ' κανάλια, ' + claimed.size + ' ταίριαξαν, ' + count + ' εκπομπές');
+  if (!sawXml) throw fail('not-xmltv', 'not xmltv');
+  log('xmltv ' + total + ' channels, ' + claimed.size + ' matched, ' + count + ' programs');
   const small = limitEpg(out, 90000);
   return JSON.stringify({ programs: b.split ? split(small, 250) : small, matched: claimed.size, channels: total, count });
 }

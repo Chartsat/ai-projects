@@ -1,11 +1,12 @@
 // Αρχική: αναζήτηση, ό,τι παίζει τώρα εκεί που το άφησες, γρήγορες ενέργειες και σειρές με περιεχόμενο.
-import { $, $$, esc, h, ico, hm, now, clamp, mins, plural, thumb, lazy } from '../util.js';
+import { $, $$, esc, h, ico, hm, now, clamp, mins, thumb, lazy } from '../util.js';
 import { S } from '../store.js';
 import { lib, visibleChannels, favs, recent, progress, Catalog, loadCats, hidden, bus } from '../library.js';
 import * as epg from '../epg.js';
 import { playLive, playVod, channelMenu, logo } from '../play.js';
 import { itemMenu } from '../ui/item.js';
 import { app } from '../app.js';
+import { tx, span } from '../i18n.js';
 let store = null; bus.on('library', () => { store = null; });
 export class Home {
   constructor(p = {}) {
@@ -29,8 +30,8 @@ export class Home {
     if (this.dead) return; const cw = progress.recent(); const fv = visibleChannels('fav'); const rc = recent.list().filter((c) => !fv.includes(c)); const st = store || { vod: [], series: [] };
     this.sl = this.slides(); this.hero = clamp(this.hero, 0, Math.max(0, this.sl.length - 1));
     const rows = [{ k: 'top', n: 1, h: 0 }, { k: 'hero', n: this.sl[this.hero] && this.sl[this.hero].k === 'vod' ? 2 : 1, h: 560 }, { k: 'quick', n: 4, h: 150 }];
-    if (cw.length) rows.push({ k: 'cont', t: 'Συνέχισε να βλέπεις', l: cw, w: 400, h: 340 }); if (fv.length) rows.push({ k: 'chan', t: 'Τώρα στα αγαπημένα σου', l: fv.slice(0, 20), w: 400, h: 330 }); if (rc.length) rows.push({ k: 'chan', t: 'Πρόσφατα κανάλια', l: rc.slice(0, 12), w: 400, h: 330 });
-    if (st.vod.length) rows.push({ k: 'post', t: 'Νέες ταινίες', l: st.vod, w: 232, h: 505 }); if (st.series.length) rows.push({ k: 'post', t: 'Νέες σειρές', l: st.series, w: 232, h: 505 });
+    if (cw.length) rows.push({ k: 'cont', t: tx('Continue watching'), l: cw, w: 400, h: 340 }); if (fv.length) rows.push({ k: 'chan', t: tx('On now in your favorites'), l: fv.slice(0, 20), w: 400, h: 330 }); if (rc.length) rows.push({ k: 'chan', t: tx('Recent channels'), l: rc.slice(0, 12), w: 400, h: 330 });
+    if (st.vod.length) rows.push({ k: 'post', t: tx('New movies'), l: st.vod, w: 232, h: 505 }); if (st.series.length) rows.push({ k: 'post', t: tx('New series'), l: st.series, w: 232, h: 505 });
     this.take(rows); epg.need(fv.concat(rc).slice(0, 12).map((c) => c.id));
   }
   take(rows) { rows.forEach((r) => { if (r.l) r.n = r.l.length; }); this.rows = rows; this.r = Math.min(this.r, rows.length - 1); this.render(); }
@@ -43,18 +44,18 @@ export class Home {
     }); this.mark();
   }
   section(r) {
-    if (r.k === 'top') return `<div class="find" data-c="0">${ico('search')}<span>Αναζήτηση</span></div>`; if (r.k === 'hero') return this.heroHtml();
-    if (r.k === 'quick') return [['Πρόγραμμα', 'guide'], ['Κανάλια', 'live'], ['Ταινίες', 'movie'], ['Σειρές', 'series']].map(([t, ic], n) => `<div class="qk" data-c="${n}"><span>${t}</span>${ico(ic)}</div>`).join('');
+    if (r.k === 'top') return `<div class="find" data-c="0">${ico('search')}<span>${tx('Search')}</span></div>`; if (r.k === 'hero') return this.heroHtml();
+    if (r.k === 'quick') return [[tx('Guide'), 'guide'], [tx('Channels'), 'live'], [tx('Movies'), 'movie'], [tx('Series'), 'series']].map(([t, ic], n) => `<div class="qk" data-c="${n}"><span>${t}</span>${ico(ic)}</div>`).join('');
     return r.l ? `<h3>${r.t}</h3><div class="hr-in">${r.l.map((x, n) => this.card(r, x, n)).join('')}</div>` : '';
   }
   heroHtml() {
     const s = this.sl[this.hero]; if (!s) return ''; const dots = this.sl.length > 1 ? `<div class="dots">${this.sl.map((_, i) => `<i class="${i === this.hero ? 'on' : ''}"></i>`).join('')}</div>` : '';
-    if (s.k === 'ch') { const { cur, next } = epg.at(s.ch.id); const pc = cur ? Math.round(clamp((now() - cur.s) / (cur.e - cur.s), 0, 1) * 100) : 0; return `<div class="h-tx"><div class="lg">${logo(s.ch, 1)}</div><h1>${esc(cur ? cur.t : s.ch.n)}</h1>${cur ? `<div class="h-bar"><b>${hm(cur.s)}</b><div class="bar"><i style="width:${pc}%"></i></div><b>${hm(cur.e)}</b></div>` : ''}<p>${esc(cur ? cur.d || (next ? 'Μετά, στις ' + hm(next.s) + ': ' + next.t : '') : 'Άνοιξε το κανάλι')}</p><div class="row"><div class="btn" data-c="0">${ico('play')}Δες το τώρα</div></div></div><div class="h-tide" aria-hidden="true">${tide(s.ch.id)}</div>${dots}`; }
-    const it = s.it; return `<div class="h-tx"><h1>${esc(it.t)}</h1><p class="meta">${[it.y, String(it.g || '').split(/[,/]/).slice(0, 2).join(','), it.dur ? mins(it.dur) : ''].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</p><p>${esc(it.d)}</p><div class="row"><div class="btn" data-c="0">${ico('play')}Δες την τώρα</div><div class="btn ghost" data-c="1">Λεπτομέρειες</div></div></div><div class="h-im"><img src="${esc(it.img)}" alt="" decoding="async"></div>${dots}`;
+    if (s.k === 'ch') { const { cur, next } = epg.at(s.ch.id); const pc = cur ? Math.round(clamp((now() - cur.s) / (cur.e - cur.s), 0, 1) * 100) : 0; return `<div class="h-tx"><div class="lg">${logo(s.ch, 1)}</div><h1>${esc(cur ? cur.t : s.ch.n)}</h1>${cur ? `<div class="h-bar"><b>${hm(cur.s)}</b><div class="bar"><i style="width:${pc}%"></i></div><b>${hm(cur.e)}</b></div>` : ''}<p>${esc(cur ? cur.d || (next ? tx('Next, at {time}: {name}', { time: hm(next.s), name: next.t }) : '') : tx('Open the channel'))}</p><div class="row"><div class="btn" data-c="0">${ico('play')}${tx('Watch now')}</div></div></div><div class="h-tide" aria-hidden="true">${tide(s.ch.id)}</div>${dots}`; }
+    const it = s.it; return `<div class="h-tx"><h1>${esc(it.t)}</h1><p class="meta">${[it.y, String(it.g || '').split(/[,/]/).slice(0, 2).join(','), it.dur ? mins(it.dur) : ''].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</p><p>${esc(it.d)}</p><div class="row"><div class="btn" data-c="0">${ico('play')}${tx('Watch now')}</div><div class="btn ghost" data-c="1">${tx('Details')}</div></div></div><div class="h-im"><img src="${esc(it.img)}" alt="" decoding="async"></div>${dots}`;
   }
   card(r, x, n) {
-    if (r.k === 'chan') { const { cur } = epg.at(x.id); const pc = cur ? Math.round(clamp((now() - cur.s) / (cur.e - cur.s), 0, 1) * 100) : 0; return `<div class="cc" data-c="${n}"><div class="lg">${logo(x)}</div><div class="bar"><i style="width:${pc}%"></i></div><strong>${esc(cur ? cur.t : x.n)}</strong><small>${cur ? hm(cur.s) + ' έως ' + hm(cur.e) : ''}</small></div>`; }
-    if (r.k === 'cont') { const it = x.it; return `<div class="cc wide" data-c="${n}"><div class="im">${it.img ? lazy(thumb(it.img)) : ''}</div><div class="bar"><i style="width:${x.done ? 100 : clamp((x.pos / (x.dur || 1)) * 100, 2, 100)}%"></i></div><strong>${esc(it.t)}</strong><small>${x.ep ? (x.s ? 'Σεζόν ' + x.s + ', ' : '') + 'επεισόδιο ' + x.ep.n : x.dur ? 'Μένουν ' + plural(Math.max(1, Math.round((x.dur - x.pos) / 60)), 'λεπτό', 'λεπτά') : ''}</small></div>`; }
+    if (r.k === 'chan') { const { cur } = epg.at(x.id); const pc = cur ? Math.round(clamp((now() - cur.s) / (cur.e - cur.s), 0, 1) * 100) : 0; return `<div class="cc" data-c="${n}"><div class="lg">${logo(x)}</div><div class="bar"><i style="width:${pc}%"></i></div><strong>${esc(cur ? cur.t : x.n)}</strong><small>${cur ? span(cur) : ''}</small></div>`; }
+    if (r.k === 'cont') { const it = x.it; return `<div class="cc wide" data-c="${n}"><div class="im">${it.img ? lazy(thumb(it.img)) : ''}</div><div class="bar"><i style="width:${x.done ? 100 : clamp((x.pos / (x.dur || 1)) * 100, 2, 100)}%"></i></div><strong>${esc(it.t)}</strong><small>${x.ep ? x.s ? tx('Season {s}, episode {n}', { s: x.s, n: x.ep.n }) : tx('Episode {n}', { n: x.ep.n }) : x.dur ? tx('{time} left', { time: mins(Math.max(1, (x.dur - x.pos) / 60)) }) : ''}</small></div>`; }
     return `<div class="po" data-c="${n}"><div class="im">${x.img ? lazy(thumb(x.img), 'onerror="this.remove()"') : ''}<span>${esc(x.t)}</span></div><strong>${esc(x.t)}</strong></div>`;
   }
   mark() {
@@ -81,4 +82,4 @@ export class Home {
   }
 }
 // Το πρόγραμμα των επόμενων ωρών του καναλιού: το ύψος κάθε εκπομπής είναι η διάρκειά της.
-function tide(id) { const t = now(); const l = epg.between(id, t, t + 6 * 3600).slice(0, 7); return l.map((p, i) => `<div style="flex:${Math.max(0.6, Math.round((Math.min(p.e, t + 6 * 3600) - Math.max(p.s, t)) / 600) / 3)}"><b>${i ? hm(p.s) : 'Τώρα'}</b><span>${esc(p.t)}</span></div>`).join(''); }
+function tide(id) { const t = now(); const l = epg.between(id, t, t + 6 * 3600).slice(0, 7); return l.map((p, i) => `<div style="flex:${Math.max(0.6, Math.round((Math.min(p.e, t + 6 * 3600) - Math.max(p.s, t)) / 600) / 3)}"><b>${i ? hm(p.s) : tx('Now')}</b><span>${esc(p.t)}</span></div>`).join(''); }

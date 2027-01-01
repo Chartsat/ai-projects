@@ -1,5 +1,6 @@
 // Παράθυρα, μενού, εισαγωγή κειμένου και μικρά μηνύματα.
 import { esc, h, ico, $, $$ } from '../util.js';
+import { tx } from '../i18n.js';
 const stack = [];
 export const modalOpen = () => stack.length > 0;
 export function modalKey(k) { const m = stack[stack.length - 1]; if (!m) return false; m.key(k); return true; }
@@ -20,10 +21,10 @@ export function menu({ title, sub, items, side, at = 0 }) {
     mark();
   });
 }
-export const confirm = (title, sub, yes, no = 'Άκυρο') => menu({ title, sub, items: [{ t: yes, v: true }, { t: no, v: false }] }).then((v) => v === true);
-export function input({ title, sub, value = '', type = 'text', hint = '', ok = 'Αποθήκευση' }) {
+export const confirm = (title, sub, yes, no) => menu({ title, sub, items: [{ t: yes, v: true }, { t: no || tx('Cancel'), v: false }] }).then((v) => v === true);
+export function input({ title, sub, value = '', type = 'text', hint = '', ok }) {
   return new Promise((done) => {
-    const el = h(`<div class="veil"><div class="sheet wide" role="dialog"><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}<input type="${type}" value="${esc(value)}" placeholder="${esc(hint)}" autocomplete="off" spellcheck="false"><div class="row"><div class="btn" data-b="1">${ok}</div><div class="btn" data-b="0">Άκυρο</div></div></div></div>`);
+    const el = h(`<div class="veil"><div class="sheet wide" role="dialog"><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}<input type="${type}" value="${esc(value)}" placeholder="${esc(hint)}" autocomplete="off" spellcheck="false"><div class="row"><div class="btn" data-b="1">${ok || tx('Save')}</div><div class="btn" data-b="0">${tx('Cancel')}</div></div></div></div>`);
     const f = $('input', el); const bs = $$('.btn', el); let at = 0; // 0 πεδίο, 1-2 κουμπιά
     const mark = () => { bs.forEach((b, i) => b.classList.toggle('foc', at === i + 1)); f.classList.toggle('foc', at === 0); if (at === 0) { f.focus(); const v = f.value; f.value = ''; f.value = v; } else f.blur(); };
     const m = open(el, { done, key(k) {
