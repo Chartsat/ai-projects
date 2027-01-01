@@ -1,0 +1,14 @@
+{
+  "name": "ti-menei",
+  "version": "1.3.0",
+  "private": true,
+  "description": "Τι μένει: μισθός, έξοδα, δόσεις, πληρωμές και κοινά έξοδα παρέας",
+  "scripts": {
+    "build": "python3 build_web.py",
+    "test": "node test/core.test.js"
+  },
+  "devDependencies": {
+    "@fontsource-variable/commissioner": "6.0.2",
+    "lucide-static": "1.98.0"
+  }
+}

@@ -1,0 +1,11 @@
+# το κλειδί υπογραφής δεν ανεβαίνει ποτέ
+signing/
+*.p12
+*.jks
+*.keystore
+
+out/
+node_modules/
+__pycache__/
+test/shots/
+android/assets/index.html

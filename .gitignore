@@ -1,0 +1,7 @@
+# κλειδιά υπογραφής: δεν ανεβαίνουν ποτέ
+signing/
+*.p12
+*.jks
+*.keystore
+node_modules/
+__pycache__/
