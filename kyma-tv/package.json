@@ -1,0 +1,16 @@
+{
+  "name": "kyma-tv",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Εφαρμογή IPTV για τηλεοράσεις Samsung με Tizen",
+  "scripts": {
+    "build": "node build.mjs --min",
+    "test": "node test/unit.mjs",
+    "package": "npm run build && cd dist/app && zip -q -r -X -FS ../KymaTV.wgt .",
+    "preview": "npm run build && node preview.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/commissioner": "^6.0.3",
+    "esbuild": "^0.28.2"
+  }
+}

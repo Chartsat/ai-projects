@@ -1,0 +1,24 @@
+name: Kyma TV
+on:
+  push:
+    paths: ["kyma-tv/**", ".github/workflows/kyma-tv.yml"]
+  pull_request:
+    paths: ["kyma-tv/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kyma-tv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kyma-tv/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
