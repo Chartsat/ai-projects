@@ -5,7 +5,6 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.graphics.Color
 import android.graphics.Typeface
 import android.media.MediaCodecList
 import android.os.Build
@@ -36,14 +35,14 @@ class Main : Activity(), Host {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); Crash.watch(this); window.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED); window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
-        root = FrameLayout(this); root.setBackgroundColor(Color.BLACK); video = Video(this); stage = Stage(this); rate = Rate(this); root.addView(video, FrameLayout.LayoutParams(-1, -1)); root.addView(stage, FrameLayout.LayoutParams(-1, -1)); setContentView(root); full()
+        root = FrameLayout(this); video = Video(this); stage = Stage(this); rate = Rate(this); root.addView(video, FrameLayout.LayoutParams(-1, -1)); root.addView(stage, FrameLayout.LayoutParams(-1, -1)); setContentView(root); window.setBackgroundDrawable(null); full()
         Motion.time = uptime().toDouble(); val first = live !== this; live = this; Ui.host = this
-        if (!booted) { booted = true; Http.agent = "KymaTV/${App.VERSION} (Linux; Android ${Build.VERSION.RELEASE}; ${Build.MODEL})"; App.boot(File(filesDir, "kyma")); } else if (first) { Play.fresh(); App.relang() }
+        if (!booted) { booted = true; Http.agent = "KymaTV/${App.VERSION} (Linux; Android ${Build.VERSION.RELEASE}; ${Build.MODEL})"; App.boot(File(filesDir, "kyma")); } else if (first) { Play.detach(); App.relang() }
         stage.requestFocus()
     }
     override fun onStart() { super.onStart(); if (!visible) { visible = true; if (waiting) { waiting = false; App.shown() } } }
     override fun onStop() { visible = false; waiting = true; App.hide(); rate.restore(); super.onStop() }
-    override fun onDestroy() { if (isFinishing) { Store.flush(); if (live === this) { Play.stop(); Play.fresh(); booted = false } }; video.release(); super.onDestroy() }
+    override fun onDestroy() { if (isFinishing) { Store.flush(); if (live === this) { Play.stop(); Play.detach(); booted = false } }; video.release(); super.onDestroy() }
     override fun onTrimMemory(level: Int) { super.onTrimMemory(level); if (level >= TRIM_MEMORY_RUNNING_LOW) Pictures.trim(); if (level >= TRIM_MEMORY_RUNNING_CRITICAL && level != TRIM_MEMORY_UI_HIDDEN) App.lowMemory() }
     override fun onConfigurationChanged(c: Configuration) { super.onConfigurationChanged(c); full(); stage.invalidate() }
     override fun onWindowFocusChanged(f: Boolean) { super.onWindowFocusChanged(f); if (f) full() }

@@ -20,6 +20,8 @@ object Play : Listener {
     private fun engine(): Engine { val c = App.conf; val want = if (c?.demo == true) "demo" else if (sys || Settings.s("engine") == "system") "sys" else "exo"; if (be != null && beKey == want) return be!!; be?.listen(null); be?.stop(); val e = if (want == "demo") Sample() else Ui.host.engine(want == "sys"); e.listen(this); e.subSize(Settings.s("subSize")); be = e; beKey = want; return e }
     private var beKey = ""
     fun fresh() { if (mode.isEmpty()) { be?.listen(null); be?.stop(); be = null; beKey = "" } }
+    // Η οθόνη του Android ξαναφτιάχτηκε: ο player πρέπει να δεθεί με την καινούργια.
+    fun detach() { be?.listen(null); be = null; beKey = "" }
     fun report() = be?.report() ?: emptyList()
     override fun state(s: String) { if (s == "playing" && state != "playing" && state != "paused") Ui.host.log("playing $mode ${be?.name}"); state = s; if (s == "playing") { err = null; reconnecting = false; slowBuf.stop(); buffering = false; cover.to(1f); steady.go { settled() }; Ui.host.awake(true) } else if (s == "paused") Ui.host.awake(false); Ui.host.redraw() }
     override fun buffer(on: Boolean) { if (!on) { slowBuf.stop(); buffering = false; Ui.host.redraw() } else if (state != "idle" && !slowBuf.busy) slowBuf.go { buffering = true; Ui.host.redraw() } }

@@ -18,7 +18,7 @@ jobs:
         run: |
           curl -sSLo /tmp/k.zip https://github.com/JetBrains/kotlin/releases/download/v2.2.20/kotlin-compiler-2.2.20.zip && unzip -q /tmp/k.zip -d /tmp/k
           /tmp/k/kotlinc/bin/kotlinc core/tv/kyma/*.kt desk/*.kt -nowarn -jvm-target 1.8 -d /tmp/desk.jar
-          PORT=9921 node ../kyma-tv/mock/xtream.mjs & sleep 2
+          head -c 1000 /dev/zero > ../kyma-tv/mock/clip.webm; PORT=9921 node ../kyma-tv/mock/xtream.mjs & sleep 2
           java -Djava.awt.headless=true -Dkyma.root=. -Dkyma.shots=/tmp/shots -cp /tmp/desk.jar:/tmp/k/kotlinc/lib/kotlin-stdlib.jar desk.TestKt 9921
   build:
     runs-on: ubuntu-24.04
@@ -42,6 +42,7 @@ jobs:
   tv:
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { api: [28, 30] } }
     steps:
       - uses: actions/checkout@v4
@@ -65,7 +66,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           working-directory: kyma-tv-android
-          script: bash test/tv.sh /tmp/k.apk /tmp/shots
+          script: timeout 1080 bash test/tv.sh /tmp/k.apk /tmp/shots
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "tv-${{ matrix.api }}", path: "/tmp/shots\n/tmp/provider.log", retention-days: 14 }

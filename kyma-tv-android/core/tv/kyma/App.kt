@@ -11,7 +11,7 @@ object App {
     var name = ""; private set; var cur: Screen? = null; private set; private class Back(val name: String, val scr: Screen); private val stack = ArrayList<Back>(); var rail = false; private set; private var at = 0; private val slide = Anim(160f)
     var ready = false; private set; private var splash: String? = ""; var conf: Conf? = null; private set
     var catLive = "*"; var chLive: String? = null; var guideCat = "*"; val shelf = HashMap<String, Shelf.Mem>(); val tidy = Tidy.Mem(); var setAt = 0; val found = Search.Mem()
-    private lateinit var dicts: (String) -> String?
+    private var wired = false; private lateinit var dicts: (String) -> String?
 
     private fun make(n: String, p: Any?): Screen = when (n) { "live" -> Live(); "guide" -> Guide(p as? String); "movies" -> Shelf("vod"); "series" -> Shelf("series"); "search" -> Search(p as? Search.Ask ?: Search.Ask()); "tidy" -> Tidy(p as? Tidy.Go); "settings" -> Sets(); "detail" -> (p as Pair<*, *>).let { Detail(it.first as Item, it.second as? Cont) }; else -> Home() }
     fun go(n: String, p: Any? = null) {
@@ -77,7 +77,7 @@ object App {
     fun relang() { speak(); if (!ready) { Ui.host.redraw(); return }; val c = conf!!; val n = name; val i = (cur as? Sets)?.i ?: 0; fun again() { go(n); (cur as? Sets)?.let { it.z = 1; it.i = i } }; if (c.demo) { val s = source(Conf("demo")); Ui.work({ s.connect(); s.cats("live") to s.channels() }) { (g, l) -> use(Conf("demo"), s); Lib.setChannels(g, l); Epg.start(keyOf(conf!!)); again() } } else { Lib.cats.clear(); Lib.source?.forget(false); again() } }
 
     fun boot(dir: java.io.File) {
-        Store.load(dir); dicts = { l -> val a = Ui.host.asset("lang/$l.json"); val b = Ui.host.asset("more/$l.json"); if (a == null) b else if (b == null) a else Json.write(map(Json.parse(a)) + map(Json.parse(b))) }; Http.trust(Settings.b("insecure")); Ui.host.log("boot $VERSION"); speak(); accent(); Lib.changed.on { Epg.library(); cur?.library(); for (s in stack) s.scr.library(); Ui.host.redraw() }; Epg.changed.on { cur?.epg(); Play.epg(); Ui.host.redraw() }; Epg.status.on { cur?.status(); Ui.host.redraw() }; ticker()
+        Store.load(dir); dicts = { l -> val a = Ui.host.asset("lang/$l.json"); val b = Ui.host.asset("more/$l.json"); if (a == null) b else if (b == null) a else Json.write(map(Json.parse(a)) + map(Json.parse(b))) }; Http.trust(Settings.b("insecure")); Ui.host.log("boot $VERSION"); speak(); accent(); if (!wired) { wired = true; Lib.changed.on { Epg.library(); cur?.library(); for (s in stack) s.scr.library(); Ui.host.redraw() }; Epg.changed.on { cur?.epg(); Play.epg(); Ui.host.redraw() }; Epg.status.on { cur?.status(); Ui.host.redraw() }; ticker() }
         val saved = Store.obj("conf"); val c = if (saved.isEmpty()) null else Conf.from(saved); if (c == null || (c.type == "xtream" && (c.login.isEmpty() || c.password.isEmpty()))) return setup("")
         splash = if (c.demo) tx("Loading the sample") else tx("Connecting"); Ui.host.redraw(); val s = source(c)
         Ui.work({ unsnap(c) }) { sn ->

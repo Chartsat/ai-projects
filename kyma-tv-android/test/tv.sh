@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Παίζει την εφαρμογή σε εξομοιωτή Android TV με το τηλεχειριστήριο, όπως θα έκανε ένας άνθρωπος. Χρήση: test/tv.sh <apk> <φάκελος εικόνων>
-set -u; APK="$1"; OUT="$2"; mkdir -p "$OUT"; PKG=gr.kyma.tv; BAD=0
+set -u; ADB=$(which adb); adb() { timeout "${T:-25}" "$ADB" "$@"; }; APK="$1"; OUT="$2"; mkdir -p "$OUT"; PKG=gr.kyma.tv; BAD=0
 key() { for k in "$@"; do adb shell input keyevent "$k"; sleep "${GAP:-0.35}"; done; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
 log() { adb logcat -d -s Kyma:I 2>/dev/null; }
 # Περιμένει μια γραμμή στο ημερολόγιο της εφαρμογής.
-see() { local n=0; while [ $n -lt "${3:-30}" ]; do if log | tail -n +"${MARK:-1}" | grep -qE "$2"; then echo "ok    $1"; return 0; fi; sleep 1; n=$((n + 1)); done; echo "FAIL  $1 ($2)"; log | tail -8; BAD=$((BAD + 1)); shot "fail-$BAD"; return 1; }
+see() { local n=0; while [ $n -lt "${3:-30}" ]; do if log | tail -n +"${MARK:-1}" | grep -qE "$2"; then echo "ok    $1 (${SECONDS}s)"; return 0; fi; sleep 1; n=$((n + 1)); done; echo "FAIL  $1 ($2)"; log | tail -8; BAD=$((BAD + 1)); shot "fail-$BAD"; return 1; }
 mark() { MARK=$(($(log | wc -l) + 1)); }
 type_() { adb shell input text "$1"; sleep 0.6; }
-adb wait-for-device; adb shell settings put global window_animation_scale 0; adb shell settings put secure show_ime_with_hard_keyboard 1 || true; adb install -r -g "$APK" || exit 1; adb logcat -c
+adb wait-for-device; adb shell settings put global window_animation_scale 0; adb shell settings put secure show_ime_with_hard_keyboard 1 || true; T=240 adb install -r -g "$APK" || exit 1; adb logcat -c
 adb shell am start -W -n $PKG/tv.kyma.android.Main | grep -E "TotalTime|Status"; sleep 4; shot 01-setup; see "ξεκινά" "boot"
 # σύνδεση με πληκτρολόγιο
 key DPAD_CENTER; sleep 2; shot 02-keyboard; key MOVE_END; GAP=0.02 key $(printf 'DEL %.0s' $(seq 8)); type_ "http://10.0.2.2:9921"; key ENTER; sleep 1; shot 03-typed; key DPAD_CENTER; sleep 1; key DPAD_CENTER; sleep 2; type_ "nikos"; key ENTER; sleep 0.8; key DPAD_CENTER; sleep 1; key DPAD_CENTER; sleep 2; type_ "'Te\$t/12+3'"; key ENTER; sleep 0.8; key DPAD_CENTER; sleep 1; shot 04-filled; key DPAD_CENTER

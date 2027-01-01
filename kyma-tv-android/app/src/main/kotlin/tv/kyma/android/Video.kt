@@ -25,7 +25,7 @@ import tv.kyma.*
     init { addView(view, LayoutParams(-1, -1, Gravity.CENTER)); addView(subs, LayoutParams(-1, -1)); view.holder.addCallback(this); view.visibility = View.INVISIBLE; view.isFocusable = false; subs.setApplyEmbeddedFontSizes(false); style() }
     override fun surfaceCreated(h: SurfaceHolder) { surface = h.surface; ready?.invoke() }; override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, t: Int) {}; override fun surfaceDestroyed(h: SurfaceHolder) { surface = null; ready?.invoke() }
     val holder: SurfaceHolder get() = view.holder
-    fun on(v: Boolean) { view.visibility = if (v) View.VISIBLE else View.INVISIBLE; if (!v) cues(emptyList()) }
+    fun on(v: Boolean) { if (v) setBackgroundColor(0xFF000000.toInt()) else background = null; view.visibility = if (v) View.VISIBLE else View.INVISIBLE; if (!v) cues(emptyList()) }
     fun cues(l: List<Cue>) = subs.setCues(l)
     fun aspect(w: Int, h: Int, pixel: Float) { if (w > 0 && h > 0) { val r = w * (if (pixel > 0) pixel else 1f) / h; if (Math.abs(r - ratio) > .005f) { ratio = r; place() } } }
     fun mode(m: String) { if (mode != m) { mode = m; place() } }
