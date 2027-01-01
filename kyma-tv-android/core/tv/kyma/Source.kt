@@ -125,7 +125,9 @@ open class Xtream(conf: Conf) : Source(conf) {
     // Ζυγή προσπάθεια TS, μονή HLS: έτσι ό,τι θυμάται ένα κανάλι ισχύει και όταν αλλάξει η γενική προτίμηση.
     override fun first(pref: String) = if ((if (pref != "auto") pref else conf.fmt.ifEmpty { if (conf.formats.isEmpty() || "ts" in conf.formats) "ts" else "m3u8" }) == "ts") 0 else 1
     override fun liveLink(c: Channel, attempt: Int): String { last = if (attempt % 2 == 0) "ts" else "m3u8"; return from(attempt) + "/live/" + cred + c.cmd + "." + last }
-    override fun worked(): Boolean { if (last.isNotEmpty() && conf.fmt != last) { conf.fmt = last; return true }; return false }
+    // Η γενική προτίμηση αλλάζει μόνο αν δύο κανάλια στη σειρά έπαιξαν με την άλλη μορφή, όχι επειδή ένα κανάλι δίνει μόνο HLS.
+    private var other = 0
+    override fun worked(): Boolean { if (last.isEmpty()) return false; val usual = if (first("auto") == 0) "ts" else "m3u8"; if (last == usual) { other = 0; if (conf.fmt.isEmpty()) { conf.fmt = last; return true }; return false }; if (++other < 2) return false; other = 0; conf.fmt = last; return true }
     override fun vodLink(it: Item, ep: Ep?, attempt: Int) = from(attempt) + if (ep != null) "/series/" + cred + ep.cmd else "/movie/" + cred + it.id + "." + it.cmd.ifEmpty { "mp4" }
     private fun stamp(sec: Double): String { val f = SimpleDateFormat("yyyy-MM-dd:HH-mm", Locale.ROOT); val known = zone.isNotEmpty() && (zone == "UTC" || zone == "GMT" || TimeZone.getTimeZone(zone).id != "GMT"); f.timeZone = TimeZone.getTimeZone(if (known) zone else "UTC"); return f.format(Date(((sec + if (known) 0.0 else offset) * 1000).toLong())) }
     override fun archiveLink(p: Show, attempt: Int) = from(attempt) + "/timeshift/" + cred + Math.ceil((p.e - p.s) / 60 + 2).toInt() + "/" + stamp(p.s) + "/" + p.ch + (if (attempt % 2 == 1) ".m3u8" else ".ts")

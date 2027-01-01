@@ -1,27 +1,35 @@
 #!/usr/bin/env bash
 # Παίζει την εφαρμογή σε εξομοιωτή Android TV με το τηλεχειριστήριο, όπως θα έκανε ένας άνθρωπος. Χρήση: test/tv.sh <apk> <φάκελος εικόνων>
-set -u; ADB=$(which adb); adb() { timeout "${T:-25}" "$ADB" "$@"; }; APK="$1"; OUT="$2"; mkdir -p "$OUT"; PKG=gr.kyma.tv; BAD=0
-key() { for k in "$@"; do adb shell input keyevent "$k"; sleep "${GAP:-0.35}"; done; }
+set -u; ADB=$(which adb); adb() { timeout "${T:-25}" "$ADB" "$@"; }; APK="$1"; OUT="$2"; mkdir -p "$OUT"; PKG=gr.kyma.tv; BAD=0; MARK=1
+key() { local k; for k in "$@"; do adb shell input keyevent "KEYCODE_$k"; sleep "${GAP:-0.25}"; done; }
+fast() { adb shell "for k in $*; do input keyevent KEYCODE_\$k; done"; }
 shot() { adb exec-out screencap -p > "$OUT/$1.png"; }
-log() { adb logcat -d -s Kyma:I 2>/dev/null; }
-# Περιμένει μια γραμμή στο ημερολόγιο της εφαρμογής.
-see() { local n=0; while [ $n -lt "${3:-30}" ]; do if log | tail -n +"${MARK:-1}" | grep -qE "$2"; then echo "ok    $1 (${SECONDS}s)"; return 0; fi; sleep 1; n=$((n + 1)); done; echo "FAIL  $1 ($2)"; log | tail -8; BAD=$((BAD + 1)); shot "fail-$BAD"; return 1; }
+log() { adb logcat -d -s Kyma:I 2>/dev/null | grep "Kyma  "; }
+# Περιμένει μια γραμμή στο ημερολόγιο της εφαρμογής, από το τελευταίο mark και μετά.
+see() { local n=0 l; while [ $n -lt "${3:-30}" ]; do l=$(log | tail -n +"$MARK" | grep -E "$2" | head -1); if [ -n "$l" ]; then echo "ok    $1 (${SECONDS}s)  ${l#*: }"; return 0; fi; sleep 1; n=$((n + 1)); done; echo "FAIL  $1 ($2)"; log | tail -n +"$MARK" | tail -8 | cut -c34-; BAD=$((BAD + 1)); shot "fail-$BAD"; return 1; }
 mark() { MARK=$(($(log | wc -l) + 1)); }
-type_() { adb shell input text "$1"; sleep 0.6; }
-adb wait-for-device; adb shell settings put global window_animation_scale 0; adb shell settings put secure show_ime_with_hard_keyboard 1 || true; T=240 adb install -r -g "$APK" || exit 1; adb logcat -c
-adb shell am start -W -n $PKG/tv.kyma.android.Main | grep -E "TotalTime|Status"; sleep 4; shot 01-setup; see "ξεκινά" "boot"
+text() { adb shell input text "$1"; sleep 0.6; }
+# Από οποιαδήποτε κύρια οθόνη στο μενού, και στην επιλογή με αυτόν τον αριθμό.
+menu() { key BACK; sleep 0.5; fast DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP DPAD_UP $(printf 'DPAD_DOWN %.0s' $(seq 1 "$1")) DPAD_CENTER; sleep 2; }
+start() { adb shell am start -W -n $PKG/tv.kyma.android.Main | grep -E "TotalTime" ; }
+adb wait-for-device; adb shell getprop ro.build.version.release; adb shell wm size; adb shell settings put secure show_ime_with_hard_keyboard 1; T=240 adb install -r -g "$APK" || exit 1; adb logcat -c; adb logcat -b crash -c
+start; sleep 4; shot 01-setup; see "ξεκινά" "boot"
 # σύνδεση με πληκτρολόγιο
-key DPAD_CENTER; sleep 2; shot 02-keyboard; key MOVE_END; GAP=0.02 key $(printf 'DEL %.0s' $(seq 8)); type_ "http://10.0.2.2:9921"; key ENTER; sleep 1; shot 03-typed; key DPAD_CENTER; sleep 1; key DPAD_CENTER; sleep 2; type_ "nikos"; key ENTER; sleep 0.8; key DPAD_CENTER; sleep 1; key DPAD_CENTER; sleep 2; type_ "'Te\$t/12+3'"; key ENTER; sleep 0.8; key DPAD_CENTER; sleep 1; shot 04-filled; key DPAD_CENTER
-see "συνδέθηκε" "enter [0-9]+ channels" 40; see "πρόγραμμα" "guide ok" 60; sleep 9; shot 05-home
+field() { key DPAD_CENTER; sleep 1.5; [ -n "${2:-}" ] && shot "$2"; text "$1"; key ENTER; sleep 0.6; key DPAD_CENTER; sleep 0.8; }
+key DPAD_CENTER; sleep 1.5; key MOVE_END; fast DEL DEL DEL DEL DEL DEL DEL; shot 02-keyboard; text "http://10.0.2.2:9921"; key ENTER; sleep 0.6; key DPAD_CENTER; sleep 0.8; field nikos; field "'Te\$t/12+3'"; shot 03-filled; key DPAD_CENTER
+see "συνδέθηκε" "enter [0-9]+ channels" 40; see "πρόγραμμα" "guide ok" 60; sleep 9; shot 04-home
 # κανάλια
-key BACK; sleep 0.5; shot 06-menu; key DPAD_DOWN DPAD_CENTER; sleep 2; shot 07-channels; mark; key DPAD_CENTER; see "TS 50 fps παίζει" "picture .*1280x720" 30; sleep 6; shot 08-live; see "μέτρησε τα καρέ" "rate (49\.|50)" 25; sleep 4; key INFO; shot 09-osd
-mark; key DPAD_DOWN; see "επόμενο κανάλι" "playing" 25; mark; GAP=0.15 key DPAD_DOWN DPAD_DOWN DPAD_DOWN; see "γρήγορη αλλαγή" "playing" 30; sleep 2; shot 10-hls; key DPAD_CENTER; sleep 1; shot 11-list; key BACK; sleep 1; key DPAD_RIGHT; sleep 1; shot 12-options; key BACK
-mark; key 1 0; see "ένα που δεν παίζει" "state error" 60; sleep 14; shot 13-error; mark; key 6; see "παλιά μορφή MPEG-2" "playing" 40; sleep 5; shot 14-mpeg2; key BACK; sleep 2; shot 15-behind
+menu 1; shot 05-channels; mark; key DPAD_CENTER; see "TS παίζει" "picture .*1280x720" 30; see "μέτρησε τα καρέ" "rate (49\.|50)" 25; sleep 3; shot 06-live; key INFO; shot 07-osd
+mark; key DPAD_DOWN; see "μόνο HLS: αλλάζει μόνο του τρόπο" "picture .*1280x720" 30; sleep 2; shot 08-hls; mark; fast DPAD_DOWN DPAD_DOWN DPAD_DOWN; see "γρήγορη αλλαγή, τρία κανάλια" "picture" 30; sleep 1; log | tail -n +"$MARK" | grep -c "playing live" | sed 's/^/      άνοιξαν: /'; key DPAD_CENTER; sleep 1; shot 09-list; key BACK; sleep 1; key DPAD_RIGHT; sleep 1; shot 10-options; key BACK
+mark; fast 4; see "παλιά μορφή MPEG-2" "playing" 45; sleep 4; shot 11-mpeg2; mark; fast 1 0; see "κανάλι που δεν παίζει" "state error" 60; sleep 14; shot 12-error; mark; fast 1; see "γυρίζει στο πρώτο" "picture" 30; key BACK; sleep 2; shot 13-behind
 # πρόγραμμα
-key GUIDE; sleep 2; shot 16-guide; key DPAD_RIGHT DPAD_RIGHT DPAD_DOWN; sleep 1; shot 17-guide2; key BACK; sleep 1; key BACK; sleep 1
-# ταινίες: από την αρχική, τρίτο κουμπί
-adb shell am start -n $PKG/tv.kyma.android.Main >/dev/null; sleep 1; key BACK; sleep 1; key BACK; sleep 2; shot 18-home; key DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; sleep 5; shot 19-movies; key DPAD_DOWN DPAD_RIGHT; sleep 1; key DPAD_CENTER; sleep 3; shot 20-title; mark; key DPAD_CENTER; see "ταινία MKV" "picture .*1280x536" 40; see "υπότιτλοι μόνοι τους" "subs (el|ell|gre)" 15; sleep 5; shot 21-film; key DPAD_DOWN; sleep 1; shot 22-film-options; key DPAD_CENTER; sleep 1; shot 23-audio; mark; key DPAD_DOWN DPAD_CENTER; see "ήχος DTS με FFmpeg" "sound .*(ffmpeg|Ffmpeg)" 20; sleep 2; shot 24-dts; key DPAD_RIGHT DPAD_RIGHT; sleep 3; shot 25-seek; key BACK; sleep 2; shot 26-title; key BACK BACK; sleep 1
-# κουμπί Home και επιστροφή
-adb logcat -d -s Kyma:I > /dev/null; key BACK; sleep 1; mark; adb shell am force-stop $PKG; adb shell am start -W -n $PKG/tv.kyma.android.Main | grep TotalTime; see "ανοίγει ξανά αμέσως" "enter [0-9]+ channels" 15; sleep 3; shot 27-again; key HOME; sleep 2; adb shell am start -W -n $PKG/tv.kyma.android.Main | grep TotalTime; sleep 2; shot 28-back
-echo "--- ρυθμός"; adb shell dumpsys gfxinfo $PKG | grep -E "Total frames|Janky|50th|90th|95th|99th" ; adb shell dumpsys meminfo $PKG | grep -E "TOTAL|Java Heap|Native Heap|Graphics" | head -6
-adb logcat -d > "$OUT/logcat.txt"; log > "$OUT/kyma.txt"; grep -E "FATAL EXCEPTION|ANR in gr.kyma" -A12 "$OUT/logcat.txt" && BAD=$((BAD + 1)); echo "--- $BAD προβλήματα"; exit $([ $BAD -eq 0 ] && echo 0 || echo 1)
+key GUIDE; sleep 2; shot 14-guide; fast DPAD_RIGHT DPAD_RIGHT DPAD_DOWN; sleep 1; shot 15-guide2
+# ταινίες
+menu 3; sleep 3; shot 16-movies; fast DPAD_DOWN DPAD_RIGHT; sleep 1; key DPAD_CENTER; sleep 3; shot 17-title; mark; key DPAD_CENTER; see "ταινία MKV" "picture .*1280x536" 40; see "ελληνικοί υπότιτλοι μόνοι τους" "subs (el|ell|gre)" 15; see "24 καρέ" "rate 23.97" 20; sleep 4; shot 18-film; key DPAD_DOWN; sleep 1; shot 19-film-options; key DPAD_CENTER; sleep 1; shot 20-audio; mark; fast DPAD_DOWN DPAD_CENTER; see "ήχος DTS με FFmpeg" "sound .*(ffmpeg|Ffmpeg)" 20; sleep 2; fast DPAD_RIGHT DPAD_RIGHT; sleep 3; shot 21-seek; key BACK; sleep 2; shot 22-title; key BACK; sleep 1
+# σειρές, τακτοποίηση, ρυθμίσεις
+menu 4; sleep 3; key DPAD_CENTER; sleep 3; shot 23-series; mark; key DPAD_CENTER; see "επεισόδιο MP4" "picture .*960x540" 40; key BACK; sleep 1; key BACK; sleep 1; menu 5; sleep 2; text "orizo"; sleep 3; shot 24-search; key BACK; sleep 1; menu 6; shot 25-tidy; menu 7; fast DPAD_DOWN DPAD_DOWN DPAD_DOWN DPAD_DOWN; sleep 1; shot 26-diagnostics
+# κλείσιμο, ξανά άνοιγμα, κουμπί Home
+mark; adb shell am force-stop $PKG; sleep 1; start; see "ανοίγει ξανά αμέσως" "enter [0-9]+ channels" 15; sleep 3; menu 1; mark; key DPAD_CENTER; see "παίζει" "picture" 30; key HOME; sleep 3; mark; start; see "συνεχίζει μετά το Home" "picture" 30; sleep 1; shot 27-back
+echo "--- καρέ της εφαρμογής"; adb shell dumpsys gfxinfo $PKG | grep -E "Total frames|Janky|50th|90th|95th|99th" | head -6; echo "--- μνήμη"; adb shell dumpsys meminfo $PKG | grep -E "TOTAL|Java Heap|Native Heap|Graphics" | head -5
+adb logcat -d > "$OUT/logcat.txt"; log > "$OUT/kyma.txt"; adb logcat -b crash -d > "$OUT/crash.txt"; if grep -q "$PKG" "$OUT/crash.txt"; then echo "--- έκλεισε απότομα"; grep -A14 -B3 "$PKG" "$OUT/crash.txt" | head -40; BAD=$((BAD + 1)); fi; grep "ANR in $PKG" "$OUT/logcat.txt" && BAD=$((BAD + 1))
+echo "--- $BAD προβλήματα"; [ $BAD -eq 0 ]

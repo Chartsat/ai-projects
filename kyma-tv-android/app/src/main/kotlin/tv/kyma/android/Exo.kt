@@ -27,6 +27,7 @@ import androidx.media3.exoplayer.source.TrackGroupArray
 import androidx.media3.exoplayer.source.UnrecognizedInputFormatException
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.extractor.DefaultExtractorsFactory
@@ -40,7 +41,7 @@ import tv.kyma.*
     override val name = "Media3"; override var state = "idle"; private var l: Listener? = null; private var s: Stream? = null; private val video = a.video
     private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(10000).setReadTimeoutMs(15000)
     private val select = DefaultTrackSelector(a); private val load = Load(); private val retry = Retry()
-    private val p: ExoPlayer = ExoPlayer.Builder(a, DefaultRenderersFactory(a).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)).setTrackSelector(select).setLoadControl(load)
+    private val p: ExoPlayer = ExoPlayer.Builder(a, DefaultRenderersFactory(a).setEnableDecoderFallback(true).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)).setTrackSelector(select).setLoadControl(load).setBandwidthMeter(DefaultBandwidthMeter.Builder(a).setInitialBitrateEstimate(40_000_000).build())
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(a, http), DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS).setConstantBitrateSeekingEnabled(true)).setLoadErrorHandlingPolicy(retry))
         .setAudioAttributes(AudioAttributes.Builder().setUsage(M.USAGE_MEDIA).setContentType(M.AUDIO_CONTENT_TYPE_MOVIE).build(), true).setHandleAudioBecomingNoisy(false).setReleaseTimeoutMs(2500).build()
     private var hls = false; private var swapped = false; private var shown = false; private var chosen = false; private var vf: Format? = null; private var af: Format? = null; private var vdec = ""; private var adec = ""; private var dropped = 0; private var fps = 0f; private var matched = false; private var stuckAt = 0L; private var lastPos = -1L; private var lastBuf = -1L; private var size = VideoSize.UNKNOWN; private var initFails = 0
