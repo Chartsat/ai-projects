@@ -47,7 +47,7 @@ let S = C.empty();
 try { S = C.normalize(JSON.parse(read() || 'null')) || C.empty(); } catch (e) {}
 let now = C.nowIdx(), view = now, tab = 'month', gid = null, seg = 'save', sub = null, hc = null, hm = now, hfrom = false, cd = 0, yv = 0, ym = 0, yfrom = null, sheet = null, toastT = 0, undoTo = null;
 
-function change(fn, msg) { const prev = JSON.stringify(S); fn(); write(JSON.stringify(S)); undoTo = prev; render(); widgetPush(); if (msg) toast(msg, true); }
+function change(fn, msg) { const prev = JSON.stringify(S); fn(); write(JSON.stringify(S)); undoTo = prev; render(); push(); if (msg) toast(msg, true); }
 function toast(msg, undo) {
   clearTimeout(toastT); const old = $('.toast'); if (old) old.remove();
   const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
@@ -250,7 +250,7 @@ const SHEETS = {
     return h + '</div>';
   },
   settings() {
-    return head('Ρυθμίσεις') + `<div class="list"><button class="row" data-a="cats"><span>Κατηγορίες<small>Κρύψε όσες δεν χρειάζεσαι, βάλε δικές σου</small></span>${ic('chevron-right')}</button>${N && N.pinWidget ? `<button class="row" data-a="pin"><span>Widget στην αρχική οθόνη<small>Πότε λήγουν λογαριασμοί και πότε ανανεώνονται συνδρομές</small></span>${ic('chevron-right')}</button>` : ''}<button class="row" data-a="export"><span>Κράτησε αντίγραφο<small>Αποθηκεύει όλα τα στοιχεία σου σε αρχείο</small></span>${ic('chevron-right')}</button><button class="row" data-a="import"><span>Φέρε από αντίγραφο<small>Για νέο κινητό ή αν σβήσεις την εφαρμογή</small></span>${ic('chevron-right')}</button><button class="row" data-a="wipe" style="color:var(--bad)"><span>Σβήσε τα όλα</span></button></div>
+    return head('Ρυθμίσεις') + `<div class="list"><button class="row" data-a="cats"><span>Κατηγορίες<small>Κρύψε όσες δεν χρειάζεσαι, βάλε δικές σου</small></span>${ic('chevron-right')}</button>${N && N.alerts ? `<button class="row" data-a="alert"><span>Ειδοποιήσεις πληρωμών<small>${alertOn() ? alertTxt() : 'Κλειστές'}</small></span>${ic('chevron-right')}</button>` : ''}${N && N.pinWidget ? `<button class="row" data-a="pin"><span>Widget στην αρχική οθόνη<small>Πότε λήγουν λογαριασμοί και πότε ανανεώνονται συνδρομές</small></span>${ic('chevron-right')}</button>` : ''}<button class="row" data-a="export"><span>Κράτησε αντίγραφο<small>Αποθηκεύει όλα τα στοιχεία σου σε αρχείο</small></span>${ic('chevron-right')}</button><button class="row" data-a="import"><span>Φέρε από αντίγραφο<small>Για νέο κινητό ή αν σβήσεις την εφαρμογή</small></span>${ic('chevron-right')}</button><button class="row" data-a="wipe" style="color:var(--bad)"><span>Σβήσε τα όλα</span></button></div>
     <p class="note">Η εφαρμογή δεν συνδέεται στο ίντερνετ. Τα στοιχεία σου μένουν στο κινητό σου και στο αντίγραφο ασφαλείας της Google, αν το έχεις ανοιχτό.</p>`;
   },
   wipe() { return head('Να σβηστούν όλα;') + `<p style="padding:.25rem 0 1rem">Μισθός, έξοδα, δόσεις, παρέες, αποταμίευση και επενδύσεις.</p><div class="btns"><button class="btn" style="background:var(--bad);color:var(--paper)" data-a="wipeYes">Σβήσε τα όλα</button><button class="btn line" data-a="settings">Άκυρο</button></div>`; },
@@ -336,8 +336,8 @@ const A = {
   note(d) { sheet.note = sheet.note === d.n ? '' : d.n; $('[data-n=note].tx').value = sheet.note; document.querySelectorAll('[data-a=note]').forEach(b => b.classList.toggle('on', b.dataset.n === sheet.note)); },
   saveEntry(d) {
     const a = amtOf() || 0; if (!a && !sheet.due) return bad(); const s = sheet, p = { amt: a, note: s.note.trim(), rep: s.rep, due: C.toDue(s.due, s.m) }; close();
-    const at = p.rep > 1 && p.due && p.due.off && !d.o ? s.m + p.due.off : 0;
-    change(() => { if (s.id) return C.edit(S, s.id, s.m, p, !!d.o); const e = C.add(S, s.m, s.c, p.amt, p.note, p.rep, p.due); if (e.every && e.due) for (let m = e.from; m < now; m += e.every) C.setPaid(e, m, true); }, at ? `${cat(s.c).name}: μπήκε στον ${C.accY(at)}` : s.id ? 'Αποθηκεύτηκε' : s.c === '_save' ? `Στην άκρη ${C.fmt(a)}` : s.c === '_take' ? `Πήρες ${C.fmt(a)}` : `${cat(s.c).name}: ${a ? C.fmt(a) : 'έως ' + dstr(s.due)}`);
+    const at = p.due && p.due.off ? s.m + p.due.off : 0;   // πάει στον μήνα που λήγει
+    change(() => { if (s.id) return C.edit(S, s.id, s.m, p, !!d.o); const e = C.add(S, s.m, s.c, p.amt, p.note, p.rep, p.due); if (p.rep && e.due) for (let m = e.from; m < now; m += C.gap(e)) C.setPaid(e, m, true); }, at ? `${cat(s.c).name}: μπήκε στον ${C.accY(at)}` : s.id ? 'Αποθηκεύτηκε' : s.c === '_save' ? `Στην άκρη ${C.fmt(a)}` : s.c === '_take' ? `Πήρες ${C.fmt(a)}` : `${cat(s.c).name}: ${a ? C.fmt(a) : 'έως ' + dstr(s.due)}`);
   },
   'del?'() { sheet.del = true; paint(); const x = $('.sheet'); x.scrollTop = x.scrollHeight; }, nodel() { sheet.del = false; paint(); },
   del(d) { const s = sheet; close(); change(() => C.remove(S, s.id, s.m, !!d.o), 'Διαγράφηκε'); },
@@ -368,7 +368,7 @@ const A = {
   },
   delCat() { const s = sheet; open({ t: 'cats' }); change(() => { S.cats = S.cats.filter(c => c.id !== s.id); S.entries.forEach(e => { if (e.cat === s.id) { e.cat = 'misc'; e.note = e.note || s.name; } }); }, 'Διαγράφηκε, τα ποσά της πήγαν στα Διάφορα'); paint(); },
   close() { close(); }, scrim(d, b, ev) { if (ev.target === b) close(); },
-  undo() { if (!undoTo) return; S = C.normalize(JSON.parse(undoTo)); undoTo = null; write(JSON.stringify(S)); $('.toast').remove(); render(); widgetPush(); if (sheet) { sheet.t === 'cats' ? paint() : close(); } },
+  undo() { if (!undoTo) return; S = C.normalize(JSON.parse(undoTo)); undoTo = null; write(JSON.stringify(S)); $('.toast').remove(); render(); push(); if (sheet) { sheet.t === 'cats' ? paint() : close(); } },
   export() {
     const d = new Date(), name = `ti-menei-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
     write(JSON.stringify(S)); close();
@@ -380,6 +380,7 @@ const A = {
 const SHEETS_X = SHEETS, A_X = A;
 /*@history.js*/
 /*@year.js*/
+/*@alerts.js*/
 /*@groups.js*/
 /*@invest.js*/
 /*@browser.js*/
@@ -387,7 +388,7 @@ const SHEETS_X = SHEETS, A_X = A;
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b.dataset, b, ev); });
 document.addEventListener('input', ev => {
   const x = ev.target, n = x.dataset.n; if (!sheet || !n) return;
-  if (groupInput(x, n) || investInput(x, n)) return;
+  if (groupInput(x, n) || investInput(x, n) || alertInput(x, n)) return;
   if (n === 'note') { sheet.note = x.value; document.querySelectorAll('[data-a=note]').forEach(b => b.classList.toggle('on', b.dataset.n === sheet.note)); }
   else if (n === 'due') { sheet.due = /^20\d\d-/.test(x.value) ? x.value : ''; sheet.err = false; paint(); }
   else if (n === 'cname') sheet.name = x.value;
@@ -401,7 +402,7 @@ document.addEventListener('keydown', ev => {
   const x = ev.target; if (ev.key === 'Enter' && x.matches && x.matches('input.tx')) { ev.preventDefault(); const nx = !$('#ia') && x.id === 'in' ? null : { fn: 'fa', in: 'ia', ia: 'iq', iq: 'iw' }[x.id]; nx ? $('#' + nx).focus() : x.blur(); return; }
   if (sheet && sheet.v !== undefined && !(x.matches && x.matches('.tx'))) { const k = /^[0-9]$/.test(ev.key) ? ev.key : ev.key === ',' || ev.key === '.' ? ',' : ev.key === 'Backspace' ? '<' : null; if (k) A.key({ k }); }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; const t = read(); if (kept !== null && t && t !== kept && !sheet) { const o = C.normalize(JSON.parse(t)); if (o) { S = o; kept = t; render(); } } const n = C.nowIdx(); if (n !== now) { if (view === now) view = n; now = n; render(); } widgetPush(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; const t = read(); if (kept !== null && t && t !== kept && !sheet) { const o = C.normalize(JSON.parse(t)); if (o) { S = o; kept = t; render(); } } const n = C.nowIdx(); if (n !== now) { if (view === now) view = n; now = n; render(); } push(); });
 
 /* ένα χέρι: σύρσιμο δεξιά-αριστερά αλλάζει μήνα, σύρσιμο του φύλλου προς τα κάτω το κλείνει */
 let g = null;
@@ -427,5 +428,5 @@ document.addEventListener('touchcancel', () => { if (g && g.el) g.el.style.trans
 window.onBack = () => { if (sheet) { close(); return true; } if (tab === 'group' && gid) { A.grpback(); return true; } if (tab !== 'month') { A.tab({ t: 'month' }); return true; } if (sub) { A.subback(); return true; } if (view !== now) { A.today(); return true; } return false; };
 window.onImport = () => { const t = N && N.takeImport(); if (t) restore(t); };
 window.onOpen = () => { if (N && N.takeOpen && N.takeOpen() === 'cal') { if (sheet) close(); tab = 'month'; view = now; A.cal(); } };
-render(); window.onOpen(); window.onImport(); widgetPush(); if (WEB.start) WEB.start();
+render(); window.onOpen(); window.onImport(); push(); if (WEB.start) WEB.start();
 })();

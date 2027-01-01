@@ -36,7 +36,7 @@ const Core = (() => {
 
   let seq = 0;
   const id = () => Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2, 5);
-  const empty = () => ({ v: 1, salary: [], entries: [], inst: [], cats: [], off: [], on: [], start: 0, me: '', groups: [], inv: [], card: { day: 0, paid: [] } });
+  const empty = () => ({ v: 1, salary: [], entries: [], inst: [], cats: [], off: [], on: [], start: 0, me: '', groups: [], inv: [], card: { day: 0, paid: [] }, alert: { on: false, days: [1, 0], hour: 9 } });
 
   const cid = v => String(v == null ? '' : v).replace(/[^\w-]/g, '').slice(0, 40);
   const iso = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -143,6 +143,7 @@ const Core = (() => {
     const x = {}, d = e.due, at = Number.isFinite(e.at) ? Math.round(e.at) : born(e.id);
     if (d && d.day >= 1 && d.day <= 31 && Math.abs(d.off) <= 12) x.due = { day: Math.round(d.day), off: Math.round(d.off) };
     if ([2, 3, 6, 12].includes(e.every)) x.every = e.every;
+    if (e.mute) x.mute = true;
     if (Array.isArray(e.paid)) x.paid = ints(e.paid); if (at) x.at = at; return x;
   }
   const lastDay = m => new Date(year(m), (m % 12) + 1, 0).getDate();
@@ -186,7 +187,7 @@ const Core = (() => {
     const cat = v => cid(v) || 'misc';
     const s = empty();
     s.salary = o.salary.filter(a => Array.isArray(a) && Number.isFinite(a[0]) && Number.isFinite(a[1])).map(a => [int(a[0]), Math.max(0, int(a[1]))]).sort((a, b) => a[0] - b[0]);
-    s.entries = o.entries.filter(e => e && Number.isFinite(e.amt) && Number.isFinite(e.from)).map(e => ({ id: cid(e.id) || id(), cat: cat(e.cat), note: str(e.note), amt: Math.max(0, int(e.amt)), from: int(e.from), to: e.to == null ? null : int(e.to), ...extra(e) }));
+    s.entries = o.entries.filter(e => e && Number.isFinite(e.amt) && Number.isFinite(e.from)).map(e => ({ id: cid(e.id) || id(), cat: cat(e.cat), note: str(e.note), amt: Math.max(0, int(e.amt)), from: int(e.from), to: e.to == null ? null : int(e.to), ...extra(e) })).map(anchor);   // και όσα γράφτηκαν πριν την 1.4
     s.inst = o.inst.filter(i => i && Number.isFinite(i.total) && i.count >= 1 && Number.isFinite(i.first)).map(i => ({ id: cid(i.id) || id(), name: str(i.name), total: Math.max(0, int(i.total)), count: Math.min(600, int(i.count)), first: int(i.first), closed: i.closed == null ? null : int(i.closed) }));
     s.cats = (Array.isArray(o.cats) ? o.cats : []).filter(c => c && cid(c.id)).map(c => ({ id: cid(c.id), name: str(c.name), icon: cid(c.icon) }));
     s.off = (Array.isArray(o.off) ? o.off : []).map(cid); s.on = (Array.isArray(o.on) ? o.on : []).map(cid);
@@ -194,7 +195,8 @@ const Core = (() => {
     s.groups = (Array.isArray(o.groups) ? o.groups : []).map(normGroup).filter(Boolean);
     s.inv = (Array.isArray(o.inv) ? o.inv : []).map(normInv).filter(Boolean);
     s.start = Math.max(0, int(o.start)); if (Number.isFinite(o.seenYear)) s.seenYear = int(o.seenYear);
-    if (o.card && o.card.day >= 1 && o.card.day <= 31) { s.card = { day: int(o.card.day), paid: ints(o.card.paid) }; if (Number.isFinite(o.card.from)) s.card.from = int(o.card.from); }
+    if (o.card && o.card.day >= 1 && o.card.day <= 31) { s.card = { day: int(o.card.day), paid: ints(o.card.paid) }; if (Number.isFinite(o.card.from)) s.card.from = int(o.card.from); if (o.card.mute) s.card.mute = true; }
+    const al = o.alert; if (al && Array.isArray(al.days)) s.alert = { on: !!al.on, days: [7, 3, 1, 0].filter(d => al.days.includes(d)), hour: al.hour >= 0 && al.hour <= 23 ? int(al.hour) : 9 };
     return s;
   }
 
@@ -209,8 +211,8 @@ const Core = (() => {
   const entriesOf = (s, m, cat) => s.entries.filter(e => active(e, m) && (cat === undefined || e.cat === cat));
   const sum = l => l.reduce((t, e) => t + e.amt, 0);
   function setRep(x, rep) { const n = rep === true ? 1 : +rep || 0; if (n > 1) x.every = n; else delete x.every; return x; }
-  /* Ό,τι πάει ανά 2+ μήνες μετράει στον μήνα που πληρώνεται, όχι σε αυτόν που το έγραψες */
-  function anchor(x) { const o = x.every > 1 && x.due ? x.due.off : 0; if (o) { x.from += o; if (x.to !== null) x.to += o; x.due = { day: x.due.day, off: 0 }; } return x; }
+  /* Ό,τι έχει ημερομηνία μετράει στον μήνα που πληρώνεται, όχι σε αυτόν που το έγραψες */
+  function anchor(x) { const o = x.due ? x.due.off : 0; if (o) { x.from += o; if (x.to !== null) x.to += o; if (x.paid) x.paid = x.paid.map(m => m + o); x.due = { day: x.due.day, off: 0 }; } return x; }
   function add(s, m, cat, amt, note, rep, due) { const e = setRep({ id: id(), cat, note: note || '', amt, from: m, to: rep ? null : m, at: Date.now() }, rep); if (due) e.due = due; s.entries.push(anchor(e)); return e; }
   function split(e, m) {
     const g = gap(e), before = e.from < m ? { ...e, to: m - g } : null, after = (e.to === null || e.to >= m + g) ? { ...e, id: id(), from: m + g } : null;
@@ -223,8 +225,8 @@ const Core = (() => {
     if (!repeats(e)) { e.amt = amt; e.note = note; e.to = rep ? null : e.from; setRep(e, rep); put(e); anchor(e); return; }
     const { before, after } = split(e, m);
     const cur = put({ ...e, id: id(), amt, note, from: m, to: m });
-    if (!rep) replace(s, e, [before, setRep(cur, 0)]);
-    else if (only) replace(s, e, [before, setRep(cur, 0), after]);
+    if (!rep) replace(s, e, [before, anchor(setRep(cur, 0))]);
+    else if (only) replace(s, e, [before, anchor(setRep(cur, 0)), after]);
     else replace(s, e, [before, anchor(setRep({ ...cur, to: e.to }, rep))]);
   }
   function remove(s, eid, m, only) {

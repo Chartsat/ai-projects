@@ -29,13 +29,14 @@ public class BillsWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         for (int id : ids) draw(c, m, id);
         tickAtMidnight(c);
+        Alerts.run(c);   // δεύτερη ευκαιρία, αν το κινητό κοίμισε το ξυπνητήρι
     }
 
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) { draw(c, m, id); }
 
     @Override public void onReceive(Context c, Intent i) {
         super.onReceive(c, i);
-        if (TICK.equals(i.getAction())) refresh(c);
+        if (TICK.equals(i.getAction())) { refresh(c); Alerts.run(c); }
     }
 
     @Override public void onDisabled(Context c) { ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).cancel(tick(c)); }

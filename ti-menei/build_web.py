@@ -2,7 +2,7 @@ import re,base64,pathlib,os
 os.chdir(pathlib.Path(__file__).resolve().parent)
 W=pathlib.Path('web');NM=pathlib.Path('node_modules')
 app=(W/'app.js').read_text();core=(W/'core.js').read_text();css=(W/'style.css').read_text()
-for f in('history.js','year.js','groups.js','invest.js'): app=app.replace(f'/*@{f}*/',(W/f).read_text())
+for f in('history.js','year.js','alerts.js','groups.js','invest.js'): app=app.replace(f'/*@{f}*/',(W/f).read_text())
 # κάθε λέξη σε εισαγωγικά που είναι όνομα εικονιδίου
 names={n for n in re.findall(r"'([a-z][a-z0-9-]*)'",app) if (NM/'lucide-static/icons'/f'{n}.svg').exists()}
 ic={}
@@ -26,7 +26,7 @@ html=f'''<!DOCTYPE html>
 pathlib.Path('out').mkdir(exist_ok=True); pathlib.Path('out/index.html').write_text(html); pathlib.Path('android/assets').mkdir(exist_ok=True); print(len(html)//1024,'KB',len(ic),'icons')
 # --- έκδοση για browser (σελίδα στο claude.ai): χωρίς δικό της CSP, με διακόπτη θέματος
 app=(W/'app.js').read_text()
-for f in('history.js','year.js','groups.js','invest.js','browser.js'): app=app.replace(f'/*@{f}*/',(W/f).read_text())
+for f in('history.js','year.js','alerts.js','groups.js','invest.js','browser.js'): app=app.replace(f'/*@{f}*/',(W/f).read_text())
 names={n for n in re.findall(r"'([a-z][a-z0-9-]*)'",app) if (NM/'lucide-static/icons'/f'{n}.svg').exists()}
 ic={n:re.sub(r'\s+',' ',re.search(r'<svg[^>]*>(.*)</svg>',(NM/'lucide-static/icons'/f'{n}.svg').read_text(),re.S).group(1)).strip() for n in sorted(names)}
 dark=re.search(r'@media \(prefers-color-scheme:dark\)\{:root\{(.*?)\}\}',css,re.S); knob='.sw input::after{background:#0E1523}.sw input:not(:checked)::after{background:#A3B1CA}'

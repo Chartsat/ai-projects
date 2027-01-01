@@ -9,7 +9,6 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.CalendarContract;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.webkit.JavascriptInterface;
@@ -25,7 +24,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 public class MainActivity extends Activity {
-    private static final int EXPORT = 1, IMPORT = 2;
+    private static final int EXPORT = 1, IMPORT = 2, ASK = 3;
+    private static final String NOTIFY = "android.permission.POST_NOTIFICATIONS";
+    private boolean waitNotify;
     private WebView web;
     private SharedPreferences store;
     private volatile String pendingImport, pendingOpen;
@@ -87,6 +88,33 @@ public class MainActivity extends Activity {
             while ((n = i.read(b)) > 0 && buf.size() < 8000000) buf.write(b, 0, n);
         } finally { i.close(); }
         return buf.toString("UTF-8");
+    }
+
+    /** Android 13+: ρωτάει μία φορά. Αν έχει κοπεί, ανοίγει τις ρυθμίσεις ειδοποιήσεων της εφαρμογής. */
+    private void askNotify() {
+        boolean asked = store.getBoolean("askedNotify", false);
+        if (Build.VERSION.SDK_INT >= 33 && (!asked || shouldShowRequestPermissionRationale(NOTIFY))) {
+            store.edit().putBoolean("askedNotify", true).commit();
+            requestPermissions(new String[] { NOTIFY }, ASK);
+            return;
+        }
+        try {
+            startActivity(new Intent("android.settings.APP_NOTIFICATION_SETTINGS").putExtra("android.provider.extra.APP_PACKAGE", getPackageName())
+                .putExtra("app_package", getPackageName()).putExtra("app_uid", getApplicationInfo().uid));
+            waitNotify = true;
+        } catch (Exception e) { answerNotify(false); }
+    }
+
+    private void answerNotify(boolean ok) { web.evaluateJavascript("window.onNotify && onNotify(" + ok + ")", null); }
+
+    @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) {
+        super.onRequestPermissionsResult(code, p, r);
+        if (code == ASK) answerNotify(Alerts.allowed(this));
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (waitNotify) { waitNotify = false; if (Alerts.allowed(this)) answerNotify(true); }
     }
 
     @Override public void onBackPressed() {
@@ -175,19 +203,15 @@ public class MainActivity extends Activity {
                 if (!BillsWidget.pin(MainActivity.this)) say("Κράτα πατημένη την αρχική οθόνη, πάτα Widget και βρες το «Τι μένει»");
             } });
         }
-        /** Ανοίγει έτοιμη εγγραφή στο ημερολόγιο του κινητού· την αποθηκεύεις εσύ, χωρίς άδεια στην εφαρμογή. */
-        @JavascriptInterface public void remind(String title, int y, int m, int d, int every) {
-            java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
-            c.clear(); c.set(y, m, d);
-            final Intent i = new Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
-                .putExtra(CalendarContract.Events.TITLE, title)
-                .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, c.getTimeInMillis())
-                .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, c.getTimeInMillis() + 86400000L)
-                .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true);
-            if (every > 0) i.putExtra(CalendarContract.Events.RRULE, every == 12 ? "FREQ=YEARLY" : "FREQ=MONTHLY;INTERVAL=" + every);
-            runOnUiThread(new Runnable() { @Override public void run() {
-                try { startActivity(i); } catch (Exception e) { say("Δεν βρέθηκε ημερολόγιο στο κινητό"); }
-            } });
+        /** Ειδοποιήσεις: το πρόγραμμα, η άδεια και μια δοκιμαστική. */
+        @JavascriptInterface public void alerts(String json) { Alerts.save(MainActivity.this, json); }
+        @JavascriptInterface public void alertDone(String key) { Alerts.cancel(MainActivity.this, key); }
+        @JavascriptInterface public void notifyTest() { Alerts.show(MainActivity.this, "test", "Δοκιμή: έτσι θα έρχονται", "Πάτα για να δεις τις πληρωμές σου"); }
+        @JavascriptInterface public String notifyState() { return Alerts.allowed(MainActivity.this) ? "on" : "off"; }
+        @JavascriptInterface public boolean notifyAsk() {
+            if (Alerts.allowed(MainActivity.this)) return true;
+            runOnUiThread(new Runnable() { @Override public void run() { askNotify(); } });
+            return false;
         }
         private void send(final Intent i) {
             runOnUiThread(new Runnable() { @Override public void run() {

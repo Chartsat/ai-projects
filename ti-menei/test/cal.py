@@ -33,7 +33,6 @@ with sync_playwright() as p:
     q=g.inner_text('[data-a=cal]'); print('επόμενη:',q.replace('\n',' ')); assert 'Ενοίκιο 5/12' in q
     g.click('[data-a=cal]'); shot(g,'c2'); s=g.inner_text('main'); assert '448,40'+N in s,s; assert g.locator('.day.late').count()==2 and g.locator('.day.due').count()==1
     g.click('.pr:has-text("Ενοίκιο") .ck'); assert g.locator('.day.ok').count()==1; assert '68,40'+N in g.inner_text('.calb'); shot(g,'c3')
-    g.click('.pr:has-text("Κοινόχρηστα") [data-a=remind]'); print(g.evaluate('__c')); assert g.evaluate('__c')[0][1:]==[2026,11,31,False]
     g.click('[data-a=cardday]'); g.click('[data-a=setcard][data-d="20"]'); assert g.locator('.pr:has-text("Δόσεις κάρτας")').count()==0
     g.click('[data-a=nav][data-d="1"]'); s=g.inner_text('main'); assert 'ΔΕΗ' in s and 'Ενοίκιο' in s and g.locator('.day.due').count()==2,s; assert g.locator('.day.ok').count()==0; shot(g,'c4')
     # νέα πληρωμή από μέρα
@@ -45,7 +44,8 @@ with sync_playwright() as p:
     g.click('.today')
     # ιστορικό
     g.click('[data-a=hist]'); shot(g,'c6'); print('έξω:',out(g)); g.click('[data-a=histc]:has-text("ΔΕΗ")'); shot(g,'c7'); s=g.inner_text('main'); print(s[:420].replace('\n',' | ')); assert 'Προστέθηκε 11/11' in s and '118,90'+N in s
-    g.click(f'[data-a=bar][data-m="{D0-2}"]'); assert '118,90'+N in g.inner_text('.ch') or True; hs=g.evaluate("[...document.querySelectorAll('.bs i')].map(i=>i.getBoundingClientRect().height)"); print([round(h,1) for h in hs]); vals=[72.1,68.3,91.2,120.8,118.9,88.5,84.5]; assert all(abs(h/max(hs)-v/120.8)<.02 for h,v in zip(hs,vals)),hs
+    g.click(f'[data-a=bar][data-m="{D0-2}"]'); assert '118,90'+N in g.inner_text('.ch') or True; hs=g.evaluate("[...document.querySelectorAll('.bs i')].map(i=>i.getBoundingClientRect().height)"); print([round(h,1) for h in hs]); vals=[72.1,68.3,91.2,120.8,118.9,88.5,0]   # η τελευταία λήγει 5/1, μετράει στον Ιανουάριο
+    assert all(abs(h/max(hs)-v/120.8)<.02 for h,v in zip(hs,vals)),hs
     assert g.evaluate('onBack()') and 'Κατηγορίες' in g.inner_text('main'); g.click('[data-a=histc]:has-text("Σούπερ")'); assert g.locator('.mh:has-text("Νοέμβριος 2026") + .list .row').count()==2; 
     g.locator('.mh:has-text("Νοέμβριος 2026") + .list .row').first.click(); keys(g,'10'); g.click('[data-a=saveEntry]'); assert g.locator('.ch').count()==1
     for c in ('Δόσεις κάρτας','Παρέες'): g.evaluate('onBack()'); g.click(f'[data-a=histc]:has-text("{c}")'); assert g.locator('.mh').count()>=1
@@ -53,7 +53,7 @@ with sync_playwright() as p:
     # από το φύλλο της κατηγορίας
     g.click('.tile:has-text("Αμάξι")'); g.click('.sheet [data-a=histc]'); assert g.inner_text('.bar h1')=='Αμάξι'; assert g.evaluate('onBack()') and g.locator('.ring').count()==1
     d=json.loads(g.evaluate('__d')); k=pg(d,dark=True); shot(k,'c8'); k.click('[data-a=cal]'); shot(k,'c9'); k.click('[data-a=subback]'); k.click('[data-a=hist]'); k.click('[data-a=histc] >> nth=0'); shot(k,'c10')
-    k=pg(d,360,640,130); print(out(k)); k.click('[data-a=cal]'); shot(k,'c11'); print(out(k)); k.click('[data-a=subback]'); k.click('[data-a=hist]'); shot(k,'c12'); print(out(k)); k.click('[data-a=histc] >> nth=0'); print(out(k)); k.click('nav [data-t=group]'); shot(k,'c13'); k.click('nav [data-t=month]'); k.click('.tile:has-text("ΔΕΗ")'); k.click('.sheet .row'); shot(k,'c14'); print(out(k))
+    k=pg(d,360,640,130); print(out(k)); k.click('[data-a=cal]'); shot(k,'c11'); print(out(k)); k.click('[data-a=subback]'); k.click('[data-a=hist]'); shot(k,'c12'); print(out(k)); k.click('[data-a=histc] >> nth=0'); print(out(k)); k.click('nav [data-t=group]'); shot(k,'c13'); k.click('nav [data-t=month]'); k.click('.tile:has-text("Ίντερνετ")'); k.click('.sheet .row'); shot(k,'c14'); print(out(k))
     k=pg(None); k.click('[data-a=hist]'); k.wait_for_timeout(100); k.click('[data-a=subback]'); k.click('[data-a=cal]'); shot(k,'c15')
     json.dump(d,open('/tmp/final-seed.json','w')); print('errors',errs); b.close()
 from PIL import Image

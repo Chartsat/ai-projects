@@ -25,7 +25,7 @@ with sync_playwright() as p:
     es=sorted([(x['from'],x['to'],x['amt'],x.get('every')) for x in D(g)['entries'] if x['cat']=='water' and x['from']>=J]); print(es); assert es==[(J+1,J+1,3120,None),(J+4,None,0,3)]
     # ημερολόγιο με προγραμματισμένα
     g.click('[data-a=cal]'); g.evaluate("document.querySelector('main').scrollTop=430"); shot(g,'y4'); s=g.inner_text('main'); assert 'ανανέωση 15/3' in s and 'επόμενο 20/5' in s,s; print('έξω:',out(g))
-    g.click('[data-a=nav][data-d="1"]'); g.click('[data-a=nav][data-d="1"]'); assert 'Ανανέωση 15/3' in g.inner_text('.pr:has-text("Cloud")'); g.click('.pr:has-text("Cloud") [data-a=remind]'); r=g.evaluate('__c'); print(r); assert r[0][1:]==[2027,2,15,12]
+    g.click('[data-a=nav][data-d="1"]'); g.click('[data-a=nav][data-d="1"]'); assert 'Ανανέωση 15/3' in g.inner_text('.pr:has-text("Cloud")');
     g.evaluate("onBack()"); g.evaluate("onBack()") if g.locator('.ring').count()==0 else None
     # παλιά ετήσια: περασμένη ημερομηνία θεωρείται πληρωμένη
     g.click('.today') if g.locator('.today').count() else None

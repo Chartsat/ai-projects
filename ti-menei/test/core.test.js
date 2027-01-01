@@ -60,7 +60,7 @@ t('ποσότητες', () => { for (const [i,o] of [['0,015',.015],['0.015',.01
 t('παλιά δεδομένα της 1.1 ανοίγουν', () => { const o={v:1,salary:[[D,1]],entries:[],inst:[],cats:[],off:[],on:[],start:5}; const s=C.normalize(o); A.deepEqual(s.groups,[]); A.deepEqual(s.inv,[]); A.equal(s.start,5); });
 
 t('ημερομηνίες πληρωμής', () => { const s=C.empty(); C.add(s,D,'power',8450,'',false,C.toDue('2027-01-05',D)); C.add(s,D,'water',0,'',false,C.toDue('2026-12-20',D)); C.add(s,D,'rent',38000,'',true,C.toDue('2026-12-31',D)); C.add(s,D,'super',100,'',false);
-  A.deepEqual(C.dues(s,D).map(x=>[x.e.cat,x.d]),[['water','2026-12-20'],['rent','2026-12-31']]); A.deepEqual(C.dues(s,J).map(x=>[x.e.cat,x.d,x.m]),[['power','2027-01-05',D],['rent','2027-01-31',J]]);
+  A.deepEqual(C.dues(s,D).map(x=>[x.e.cat,x.d]),[['water','2026-12-20'],['rent','2026-12-31']]); A.deepEqual(C.dues(s,J).map(x=>[x.e.cat,x.d,x.m]),[['power','2027-01-05',J],['rent','2027-01-31',J]]);
   A.equal(C.dues(s,D+2)[0].d,'2027-02-28'); A.equal(C.dues(s,D+3)[0].d,'2027-03-31');
   A.equal(C.nextDue(s,D).e.cat,'water'); C.setPaid(s.entries[1],D,true); A.equal(C.nextDue(s,D).e.cat,'rent'); C.setPaid(s.entries[2],D,true); A.equal(C.nextDue(s,D).e.cat,'power'); A.equal(C.dues(s,J)[1].paid,false); C.setPaid(s.entries[2],D,false); A.equal(C.dues(s,D)[1].paid,false);
   s.inst.push({id:'a',name:'x',total:60000,count:12,first:D,closed:null}); s.card={day:15,paid:[D]}; A.deepEqual(C.dues(s,D).filter(x=>x.card).map(x=>[x.d,x.amt,x.paid]),[['2026-12-15',5000,true]]);
@@ -82,3 +82,9 @@ t('μηνιαίο που γίνεται ετήσιο, αποταμίευση α�
 t('απολογισμός χρόνου', () => { const s=C.empty(), a=C.mi(2026,1); C.setSalary(s,a+2,100000); C.setSalary(s,a+6,120000); C.add(s,a+2,'rent',40000,'',true); C.add(s,a+3,'water',3000,'',3); C.add(s,D,'_inc',80000,'Δώρο Χριστουγέννων',false); C.add(s,a+4,'_save',10000,'',false); C.add(s,a+5,'_take',4000,'',false);
   s.inst.push({id:'i',name:'x',total:120000,count:12,first:a,closed:null}); const r=C.yearSum(s,2026,J); A.equal(r.months.length,10); A.equal(r.salary,4*100000+6*120000); A.equal(r.salaryN,10); A.equal(r.inc,r.salary+80000); A.deepEqual(r.cats,[['rent',400000],['inst',100000],['water',9000]]); A.equal(r.out,509000); A.equal(r.save,6000); A.deepEqual(r.extras,[['Δώρο Χριστουγέννων',80000]]);
   A.equal(r.cats.reduce((t,c)=>t+c[1],0),r.out); A.equal(r.months.reduce((t,m)=>t+m.inc,0),r.inc); A.deepEqual(C.years(s,J),[2026,2027]); A.equal(C.yearSum(s,2027,J).months.length,1); A.deepEqual(C.years(C.empty(),J),[]); });
+
+t('λογαριασμός που λήγει άλλο μήνα φαίνεται εκεί που λήγει', () => { const s=C.empty(); C.setSalary(s,D,85000); C.add(s,D,'water',7000,'',false,C.toDue('2027-01-08',D)); C.add(s,J,'net',2196,'',true,C.toDue('2027-01-22',J));
+  A.equal(C.month(s,J).left,85000-7000-2196); A.equal(C.month(s,D).left,85000); A.equal(C.sum(C.entriesOf(s,J,'water')),7000); A.deepEqual(C.dues(s,J).map(x=>x.d),['2027-01-08','2027-01-22']);
+  C.edit(s,C.entriesOf(s,J,'net')[0].id,J+1,{amt:2500,note:'',rep:1,due:C.toDue('2027-03-02',J+1)},true); A.deepEqual([J,J+1,J+2].map(m=>C.sum(C.entriesOf(s,m,'net'))),[2196,0,2500+2196]); });
+t('ό,τι γράφτηκε στην 1.3 μεταφέρεται μόνο του, μία φορά', () => { const old={v:1,salary:[[D,85000]],inst:[],entries:[{id:'w',cat:'water',note:'',amt:7000,from:D,to:D,due:{day:8,off:1}},{id:'r',cat:'rent',note:'',amt:38000,from:D-2,to:null,due:{day:3,off:1},paid:[D-2,D-1]}]}; const a=C.normalize(old), b=C.normalize(JSON.parse(JSON.stringify(a)));
+  A.deepEqual(a,b); A.equal(C.sum(C.entriesOf(a,J,'water')),7000); A.equal(C.sum(C.entriesOf(a,D,'water')),0); A.deepEqual(a.entries[1].paid,[D-1,D]); A.deepEqual(C.dues(a,D).map(x=>[x.d,x.paid]),[['2026-12-03',true]]); A.equal(C.dues(a,J).length,2); });

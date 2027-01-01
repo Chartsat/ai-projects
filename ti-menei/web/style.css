@@ -211,6 +211,8 @@ nav button[aria-current] svg{fill:var(--tint)}
 .ybn{display:flex;align-items:center;gap:.75rem;width:calc(100% - 2rem);margin:.1rem 1rem .7rem;padding:.7rem .9rem;border-radius:12px;background:var(--pen);color:var(--pen-ink);min-height:58px}.ybn span{flex:1;min-width:0}.ybn small{display:block;font-size:.9375rem;opacity:.9}.ybn:active{opacity:.85}
 .ybn.flat{background:var(--paper);color:var(--ink);border:1px solid var(--rule)}.ybn.flat>svg:first-child{color:var(--pen)}.ybn.flat small{color:var(--ink2);opacity:1}
 .ib:disabled{opacity:.25}
+.bell{color:var(--ink2)}.bell.on{color:var(--pen)}
+.seg.multi button[aria-pressed=true]{background:var(--pen);color:var(--pen-ink)}
 .lg{display:flex;gap:1.1rem;color:var(--ink2);font-size:.9375rem}.lg span{display:flex;align-items:center;gap:.4rem}.lg i{width:.8rem;height:.8rem;border-radius:3px}
 .yb span{position:relative}.yb i{position:absolute;bottom:0;left:50%;transform:translateX(-50%);opacity:1}.yb i.a{width:min(24px,86%);background:var(--inc)}.yb i.b{width:min(12px,44%);background:var(--pen);border-radius:3px 3px 0 0}
 .yb button[aria-pressed=true] em{text-decoration:underline;text-underline-offset:3px}
