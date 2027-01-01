@@ -50,7 +50,7 @@ let now = C.nowIdx(), view = now, tab = 'month', gid = null, seg = 'save', sub =
 function change(fn, msg) { const prev = JSON.stringify(S); fn(); write(JSON.stringify(S)); undoTo = prev; render(); push(); if (msg) toast(msg, true); }
 function toast(msg, undo) {
   clearTimeout(toastT); const old = $('.toast'); if (old) old.remove();
-  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
+  const d = document.createElement('div'); d.className = 'toast' + (sheet ? ' up' : ''); d.setAttribute('role', 'status');
   d.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-a="undo">Αναίρεση</button>' : ''}`;
   ($('#app') || document.body).append(d); toastT = setTimeout(() => d.remove(), undo ? 5000 : 3000);
 }
@@ -95,7 +95,7 @@ function monthView() {
     h += `<section class="g g-${k}"><h2><i></i><span>${gname}</span>${g[k] ? `<b class="num">${C.fmt(g[k])}</b>` : ''}</h2><div class="tiles">`;
     for (const c of list) {
       const mine = es.filter(e => e.cat === c.id), a = C.sum(mine), wait = !a && mine.find(e => e.due);
-      h += `<button class="tile${a ? ' has' : ''}" data-a="tile" data-c="${esc(c.id)}"><span class="ic">${ic(c.icon)}</span><em>${esc(c.name)}</em>${a ? `<b class="num">${C.fmt(a)}</b>` : wait ? `<b class="num pen">έως ${dstr(C.dueOf(wait, view))}</b>` : ''}</button>`;
+      h += `<button class="tile${a ? ' has' : ''}" data-a="tile" data-c="${esc(c.id)}"><span class="ic">${ic(c.icon)}${mine.length && mine.every(e => C.isPaid(e, view)) ? `<u class="pd" role="img" aria-label="Πληρώθηκε">${ic('check')}</u>` : ''}</span><em>${esc(c.name)}</em>${a ? `<b class="num">${C.fmt(a)}</b>` : wait ? `<b class="num pen">έως ${dstr(C.dueOf(wait, view))}</b>` : ''}</button>`;
     }
     if (k === 'other' && q.grp) h += `<button class="tile has" data-a="tab" data-t="group"><span class="ic">${ic('users')}</span><em>Παρέες</em><b class="num">${C.fmt(q.grp)}</b></button>`;
     if (k === 'other') h += `<button class="tile" data-a="newcat"><span class="ic" style="border-style:dashed">${ic('plus')}</span><em>Νέα</em></button>`;
@@ -215,8 +215,8 @@ const SHEETS = {
   },
   list() {
     const c = cat(sheet.c), es = C.entriesOf(S, sheet.m, sheet.c), p = C.sum(C.entriesOf(S, sheet.m - 1, sheet.c));
-    let h = head(c.name, c, C.isExpense(c.id) ? `<button class="ib" data-a="histc" data-c="${esc(c.id)}" aria-label="Ιστορικό">${ic('chart-column')}</button>` : '') + `<p class="note" style="padding:.25rem 0 .75rem">Πάτα ένα ποσό για να το αλλάξεις ή να το σβήσεις.${p && C.isExpense(c.id) ? ` Τον ${C.acc(sheet.m - 1)} ήταν ${C.fmt(p)}.` : ''}</p><div class="list">`;
-    for (const e of es) h += entryRow(e, sheet.m, e.note || C.full(sheet.m));
+    let h = head(c.name, c, C.isExpense(c.id) ? `<button class="ib" data-a="histc" data-c="${esc(c.id)}" aria-label="Ιστορικό">${ic('chart-column')}</button>` : '') + `<p class="note" style="padding:.25rem 0 .75rem">${es.some(e => payable(e) && !C.isPaid(e, sheet.m)) ? 'Σύρε δεξιά ό,τι πλήρωσες. Πάτα το για αλλαγή.' : 'Πάτα ένα ποσό για να το αλλάξεις ή να το σβήσεις.'}${p && C.isExpense(c.id) ? ` Τον ${C.acc(sheet.m - 1)} ήταν ${C.fmt(p)}.` : ''}</p><div class="list">`;
+    for (const e of es) h += payable(e) ? swipeRow(e, sheet.m) : entryRow(e, sheet.m, e.note || C.full(sheet.m));
     return h + `</div><button class="btn" style="margin-top:.9rem" data-a="tile" data-c="${esc(sheet.c)}">${ic('plus')}Πρόσθεσε κι άλλο</button>`;
   },
   all() {
@@ -317,7 +317,7 @@ const A = {
     const m = sheet && sheet.m !== undefined ? sheet.m : tab === 'month' ? view : now;
     const l = C.entriesOf(S, m, d.c);
     if (!sheet && !d.new && l.length === 1 && !l[0].amt) return A.entry({ i: l[0].id, m });   // ήξερες μόνο την ημερομηνία: τώρα βάζεις ποσό
-    if (!sheet && !d.new && cat(d.c).group === 'bills' && l.length) return open({ t: 'list', c: d.c, m });
+    if (!sheet && !d.new && l.length && (cat(d.c).group === 'bills' || l.some(e => e.due && !C.isPaid(e, m)))) return open({ t: 'list', c: d.c, m });
     open({ ...newEntry(d.c, m), due: sheet && sheet.due || '' });
   },
   listcat() { open({ t: 'list', c: sheet.c, m: sheet.m }); },
@@ -406,23 +406,32 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
 
 /* ένα χέρι: σύρσιμο δεξιά-αριστερά αλλάζει μήνα, σύρσιμο του φύλλου προς τα κάτω το κλείνει */
 let g = null;
+function payMove(ev) { // η κάθετη κίνηση μένει για την κύλιση του φύλλου
+  const t = ev.touches[0], dx = t.clientX - g.x, dy = Math.abs(t.clientY - g.y);
+  if (!g.on) { if (dy > 10 && dy > Math.abs(dx)) { g = null; return; } if (dx < 8 || dx < 1.5 * dy) return; g.on = true; g.pay.classList.add('on'); }
+  if (ev.cancelable) ev.preventDefault();
+  const go = dx > Math.min(130, g.pay.offsetWidth * .34); if (go !== !!g.go) { g.go = go; tick(); g.pay.classList.toggle('go', go); }
+  g.row.style.transform = `translateX(${Math.max(0, dx)}px)`;
+}
 document.addEventListener('touchstart', ev => {
   const t = ev.touches[0], at = { x: t.clientX, y: t.clientY }; g = null;
   if (ev.touches.length > 1) return;
-  if (sheet) { if (ev.target.closest('.sh')) g = { ...at, el: $('.sheet') }; }
+  if (sheet) { const w = ev.target.closest('.swp'); if (ev.target.closest('.sh')) g = { ...at, el: $('.sheet') }; else if (w && at.x > 28) g = { ...at, pay: w, row: w.querySelector('.pr') }; }
   else if (tab === 'month' && sub !== 'hist' && sub !== 'year' && ev.target.closest('main') && at.x > 28 && at.x < innerWidth - 28) g = at; // οι άκρες είναι του «πίσω» του One UI
 }, { passive: true });
 $('#sheet').addEventListener('touchmove', ev => { // μόνο στο φύλλο, για να μένει ομαλή η κύλιση στα 120 Hz
+  if (g && g.pay) return payMove(ev);
   if (!g || !g.el) return; if (ev.cancelable) ev.preventDefault();
   g.el.style.transform = `translateY(${Math.max(0, ev.touches[0].clientY - g.y)}px)`;
 }, { passive: false });
 $('main').addEventListener('touchmove', ev => { if (!g || !ev.cancelable) return; const t = ev.touches[0], dx = Math.abs(t.clientX - g.x); if (dx > 6 && dx > 1.8 * Math.abs(t.clientY - g.y)) ev.preventDefault(); }, { passive: false });
 document.addEventListener('touchend', ev => {
-  if (!g) return; const t = ev.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, el = g.el; g = null;
+  if (!g) return; const t = ev.changedTouches[0], dx = t.clientX - g.x, dy = t.clientY - g.y, el = g.el, w = g.pay, go = g.go; if (w) { g.row.style.transform = ''; w.classList.remove('go', 'on'); } g = null;
+  if (w) { if (go) A.payAsk(w.dataset); return; }
   if (el) { if (dy > 90) close(); else el.style.transform = ''; return; }
   if (Math.abs(dx) > 64 && Math.abs(dx) > 1.8 * Math.abs(dy)) A.nav({ d: dx < 0 ? 1 : -1 });
 }, { passive: true });
-document.addEventListener('touchcancel', () => { if (g && g.el) g.el.style.transform = ''; g = null; });
+document.addEventListener('touchcancel', () => { if (g && g.el) g.el.style.transform = ''; if (g && g.pay) { g.row.style.transform = ''; g.pay.classList.remove('go', 'on'); } g = null; });
 
 /* από το Android: κουμπί «πίσω» και επαναφορά αρχείου */
 window.onBack = () => { if (sheet) { close(); return true; } if (tab === 'group' && gid) { A.grpback(); return true; } if (tab !== 'month') { A.tab({ t: 'month' }); return true; } if (sub) { A.subback(); return true; } if (view !== now) { A.today(); return true; } return false; };

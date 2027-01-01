@@ -5,14 +5,16 @@ const EV = { 1: 'κάθε μήνα', 2: 'κάθε 2 μήνες', 3: 'κάθε 3 
 /* συνδρομές και ό,τι πληρώνεται μία φορά τον χρόνο «ανανεώνονται», οι λογαριασμοί «λήγουν» */
 const isRen = e => e.cat === 'subs' || e.cat === 'gym' || (C.repeats(e) && C.gap(e) === 12);
 const nameOf = e => isRen(e) && e.note ? e.note : cat(e.cat).name;
-const dueTxt = (e, m) => { const d = C.dueOf(e, m); return d ? (C.isPaid(e, m) ? 'πληρώθηκε' : `${isRen(e) ? 'ανανέωση' : 'έως'} ${dstr(d)}`) : ''; };
+const dueTxt = (e, m) => { const d = C.dueOf(e, m); return C.isPaid(e, m) ? 'πληρώθηκε' : d ? `${isRen(e) ? 'ανανέωση' : 'έως'} ${dstr(d)}` : ''; };
+/* πληρώνεται μία φορά: λογαριασμός, ή ό,τι έχει ημερομηνία. Το σούπερ το πλήρωσες ήδη όταν το γράφεις. */
+const payable = e => C.isExpense(e.cat) && (!!e.due || cat(e.cat).group === 'bills');
 const repSeg = () => { const c = C.isExpense(sheet.c), d = sheet.rep > 1 && sheet.due, at = d ? C.dIdx(d) : sheet.m; return `<div class="rp"><p>${c ? 'Επαναλαμβάνεται κάθε' : 'Κάθε'}</p><div class="seg" role="group" aria-label="Επανάληψη">${[[0, 'Όχι'], [1, 'Μήνα'], [2, '2μηνο'], [3, '3μηνο'], [6, '6μηνο'], [12, 'Χρόνο']].map(([v, n]) => `<button data-a="rep" data-v="${v}" aria-pressed="${sheet.rep === v}">${n}</button>`).join('')}</div>${!(sheet.rep > 1) && sheet.due && C.dIdx(sheet.due) !== sheet.m ? `<small>Μετράει στον ${C.accY(C.dIdx(sheet.due))}, τότε που πληρώνεται.</small>` : ''}${sheet.rep > 1 ? `<small>${d ? `Μετράει στον ${C.accY(at)}, ξανά τον ${C.accY(at + sheet.rep)}.` : `Ξανά τον ${C.accY(sheet.m + sheet.rep)}.${c ? ' Βάλε ημερομηνία για να φαίνεται στο ημερολόγιο.' : ''}`}</small>` : ''}</div>`; };
 /* ό,τι πάει ανά 2+ μήνες και ισχύει ακόμα, με την επόμενη φορά του */
 const plans = (from, id) => S.entries.filter(e => C.isExpense(e.cat) && C.gap(e) > 1 && (!id || e.cat === id)).map(e => ({ e, m: C.nextHit(e, from) })).filter(x => x.m !== null).map(x => ({ ...x, d: C.dueOf(x.e, x.m) })).sort((a, b) => a.m - b.m || (a.d || '') .localeCompare(b.d || ''));
 const planned = (id, m) => { const x = plans(m, id)[0]; return x ? `<button class="have" data-a="entry" data-i="${x.e.id}" data-m="${x.m}"><span>Επόμενο ${x.d ? dstr(x.d) : 'τον ' + C.accY(x.m)}<small>${cap(evTxt(x.e) || 'Μία φορά')}${x.e.amt ? ', ' + C.fmt(x.e.amt) : ''}</small></span><b>Άλλαξέ το</b></button>` : ''; };
 const late = x => !x.paid && x.d < today();
 const amtTxt = a => a ? C.fmt(a) : 'Χωρίς ποσό';
-const cap = t => t.charAt(0).toLocaleUpperCase('el') + t.slice(1);
+const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
 const subBar = (t, a, extra) => `<div class="bar"><button class="ib" data-a="${a}" aria-label="Πίσω">${ic('chevron-left')}</button><h1 class="l" style="padding-left:0">${esc(t)}</h1>${extra || ''}</div>`;
 
 /* δύο κουμπιά κάτω από τον μισθό */
@@ -83,7 +85,7 @@ function calView() {
   h += `<button class="btn" data-a="pickcat">${ic('plus')}${cd ? `Πληρωμή στις ${dt}` : 'Νέα πληρωμή'}</button>`;
   const pl = cd ? [] : plans(now);
   if (pl.length) h += `<p class="lh">Προγραμματισμένα</p><div class="list">${pl.map(({ e, m, d }) => `<button class="row g-${cat(e.cat).group}" data-a="entry" data-i="${e.id}" data-m="${m}"><i class="dot">${ic(cat(e.cat).icon)}</i><span>${esc(e.note || cat(e.cat).name)}<small>${cap(evTxt(e) || 'Μία φορά')}, ${d ? (isRen(e) ? 'ανανέωση ' : 'επόμενο ') + dstr(d) : 'επόμενο τον ' + C.accY(m)}</small></span><b class="num">${amtTxt(e.amt)}</b></button>`).join('')}</div>`;
-  const un = C.entriesOf(S, view).filter(e => cat(e.cat).group === 'bills' && !e.due);
+  const un = C.entriesOf(S, view).filter(e => cat(e.cat).group === 'bills' && !e.due && !C.isPaid(e, view));
   if (!cd && un.length) h += `<p class="lh">Χωρίς ημερομηνία</p><div class="list">${un.map(e => `<button class="row g-bills" data-a="entry" data-i="${e.id}" data-m="${view}"><i class="dot">${ic(cat(e.cat).icon)}</i><span>${esc(cat(e.cat).name)}<small>${[esc(e.note), amtTxt(e.amt)].filter(Boolean).join(', ')}</small></span><span class="pen">Βάλε</span></button>`).join('')}</div>`;
   if (!cd && S.inst.length) h += `<p class="lh">Κάρτα</p><div class="list"><button class="row g-inst" data-a="cardday"><i class="dot">${ic('credit-card')}</i><span>Μέρα πληρωμής κάρτας<small>${S.card.day ? `Στις ${S.card.day} κάθε μήνα` : 'Για να μπαίνουν και οι δόσεις στο ημερολόγιο'}</small></span><span class="pen">${S.card.day ? 'Άλλαξε' : 'Βάλε'}</span></button></div>`;
   return h + '</div>';
@@ -91,6 +93,11 @@ function calView() {
 function payRow(x) {
   const c = x.card ? HX.inst : cat(x.e.cat), key = x.card ? 'data-card="1"' : `data-i="${x.e.id}"`, st = x.paid ? 'Πληρώθηκε' : late(x) ? `Πέρασε, ήταν ${dstr(x.d)}` : x.d === today() ? 'Σήμερα' : `${!x.card && isRen(x.e) ? 'Ανανέωση' : 'Έως'} ${dstr(x.d)}`;
   return `<div class="row pr g-${c.group}${x.paid ? ' done' : ''}"><button class="ck" role="checkbox" aria-checked="${x.paid}" data-a="paid" ${key} data-m="${x.m}" aria-label="Πληρώθηκε: ${esc(c.name)}">${ic('check')}</button><button class="pm" ${x.card ? 'data-a="cardday"' : `data-a="entry" data-i="${x.e.id}" data-m="${x.m}"`}><span>${esc(x.card ? c.name : nameOf(x.e))}<small class="${late(x) ? 'neg' : ''}">${[!x.card && nameOf(x.e) !== x.e.note && esc(x.e.note), st].filter(Boolean).join(', ')}</small></span><b class="num">${amtTxt(x.amt)}</b></button>${x.paid ? '<i class="ib"></i>' : bellBtn(x, key)}</div>`;
+}
+function swipeRow(e, m) {
+  const p = C.isPaid(e, m), what = e.amt ? `τα ${C.fmt(e.amt)}` : `το «${esc(nameOf(e))}»`;
+  if (sheet.ask === e.id) return `<div class="ask" role="alertdialog" aria-label="Επιβεβαίωση"><p>${p ? 'Να γίνει πάλι απλήρωτο;' : `Πλήρωσες ${what};`}</p><div class="btns two-b"><button class="btn line" data-a="payNo">${p ? 'Άκυρο' : 'Όχι ακόμα'}</button><button class="btn ${p ? '' : 'ok'}" data-a="payYes" data-i="${e.id}">${p ? 'Ναι' : 'Πληρώθηκε'}</button></div></div>`;
+  return `<div class="swp${p ? ' un' : ''}" data-i="${e.id}"><div class="bk">${ic(p ? 'undo-2' : 'check')}<span>${p ? 'Απλήρωτο ξανά' : 'Πληρώθηκε'}</span></div><div class="row pr${p ? ' done' : ''}"><button class="ck" role="checkbox" aria-checked="${p}" data-a="payAsk" data-i="${e.id}" aria-label="Πληρώθηκε">${ic('check')}</button><button class="pm" data-a="entry" data-i="${e.id}" data-m="${m}"><span>${esc(e.note || C.full(m))}<small>${cap([dueTxt(e, m), evTxt(e)].filter(Boolean).join(', '))}</small></span><b class="num">${amtTxt(e.amt)}</b></button></div></div>`;
 }
 const dateField = () => { const d = sheet.due; return `<div class="dt${d ? ' on' : ''}">${ic('calendar-days')}<span>${sheet.c === 'subs' || sheet.c === 'gym' || sheet.rep === 12 ? (d ? 'Ανανέωση ' + dstr(d) : 'Ανανέωση στις;') : d ? 'Έως ' + dstr(d) : 'Πληρωμή έως;'}</span><input type="date" data-n="due" aria-label="Πληρωμή έως" value="${d || ''}">${d ? `<button data-a="nodue" type="button" aria-label="Βγάλε την ημερομηνία">${ic('x')}</button>` : ''}</div>`; };
 
@@ -111,6 +118,13 @@ Object.assign(A_X, {
   bar(d) { hm = +d.m; tick(); render(); },
   day(d) { cd = cd === +d.d ? 0 : +d.d; render(); },
   pickcat() { open({ t: 'pickcat', m: view, due: cd ? C.ymd(view, cd) : '' }); },
+  /* από το φύλλο της κατηγορίας: πρώτα ρωτάει */
+  payAsk(d) { sheet.ask = d.i; paint(); const r = $('.ask'); if (r) r.scrollIntoView({ block: 'nearest' }); }, payNo() { sheet.ask = null; paint(); },
+  payYes(d) {
+    const m = sheet.m, e = S.entries.find(x => x.id === d.i), on = !C.isPaid(e, m), c = sheet.c; tick(); alertDone(d, m); sheet.ask = null;
+    const left = C.entriesOf(S, m, c).some(x => x.id !== e.id && payable(x) && !C.isPaid(x, m)); if (on && !left) close();
+    change(() => C.setPaid(e, m, on), `${nameOf(e)}: ${on ? 'πληρώθηκε' : 'απλήρωτο ξανά'}`); if (sheet) paint();
+  },
   paid(d) { tick(); const m = +d.m; alertDone(d, m); change(() => { const o = d.card ? S.card : S.entries.find(e => e.id === d.i); C.setPaid(o, m, !C.isPaid(o, m)); }); },
   nodue() { sheet.due = ''; paint(); },
   cardday() { open({ t: 'cardday' }); },
