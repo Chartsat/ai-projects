@@ -210,7 +210,6 @@
  "No reply": "Nessuna risposta",
  "None": "Nessuna",
  "Per channel only": "Solo per canale",
- "Updated at {time}": "Aggiornata alle {time}",
  "Not yet": "Non ancora",
  "XMLTV source": "Fonte XMLTV",
  "Fills in channels the provider gives no guide for. Accepts .xml and .xml.gz. Channel names are matched automatically.": "Completa i canali per cui il fornitore non dà la guida. Accetta .xml e .xml.gz. I nomi dei canali vengono abbinati da soli.",
@@ -428,5 +427,19 @@
  "Season {n}": "Stagione {n}",
  "Extras": "Extra",
  "{n} connection at a time": "{n} connessione alla volta",
- "{n} connections at a time": "{n} connessioni alla volta"
+ "{n} connections at a time": "{n} connessioni alla volta",
+ "Last update": "Ultimo aggiornamento",
+ "No reply, showing the guide from {time}": "Nessuna risposta, guida mostrata: {time}",
+ "Stored until": "Salvata fino a",
+ "Update the guide": "Aggiorna la guida",
+ "In between, the stored guide is shown, so it appears at once. If it runs out sooner, it is updated sooner.": "Nel frattempo si vede la guida salvata, che appare subito. Se finisce prima, viene aggiornata prima.",
+ "With “Refresh now”": "Con «Aggiorna ora»",
+ "Only when I ask": "Solo su richiesta",
+ "Every time the app opens": "A ogni apertura",
+ "Every {n} hours": "Ogni {n} ore",
+ "Every day": "Ogni giorno",
+ "Once a week": "Una volta a settimana",
+ "Every {n} days": "Ogni {n} giorni",
+ "foreign parts only": "solo parti straniere",
+ "commentary": "commento"
 }

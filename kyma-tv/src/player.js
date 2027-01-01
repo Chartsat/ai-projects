@@ -1,4 +1,5 @@
 // Ένα κοινό περιβάλλον για το AVPlay της Samsung και για το <video> του υπολογιστή (δοκιμές).
+import { label } from './tracks.js';
 import { lang, tx } from './i18n.js';
 import { Bus, isTizen, h } from './util.js';
 import { settings } from './store.js';
@@ -76,8 +77,9 @@ class AV extends Bus {
       const tr = this.tracks(); const on = tr.audio.find((t) => t.on); const fine = tr.audio.filter((t) => !/DTS|TrueHD/.test(t.note)); let pick = null; const want = this.o.audioLang || settings.audioLang;
       if (want !== 'auto') pick = fine.find((t) => isLang(t.lang, want)); if (!pick && on && /DTS|TrueHD/.test(on.note)) pick = fine.find((t) => t.lang === on.lang) || fine[0];
       if (pick && (!on || pick.i !== on.i) && this.select('audio', pick.i)) { out.ac = pick.note; out.lang = pick.lang; if (on && /DTS|TrueHD/.test(on.note)) out.swapped = on.note; }
+      const cur_ = pick || on; if (cur_ && langCode(cur_.lang)) out.lang = cur_.lang;
       if (!fine.length && tr.audio.length) out.mute = tr.audio[0].note;
-      const sl = this.o.subLang || (settings.subLang === 'auto' ? lang : settings.subLang); const sub = sl !== 'off' && (this.o.subLang || !isLang(out.lang, sl)) ? tr.text.find((t) => isLang(t.lang, sl)) : null; if (tr.text.length) { this.select('text', sub ? sub.i : null); out.sub = sub ? sub.i : null; }
+      const sl = this.o.subLang || (settings.subLang === 'auto' ? lang : settings.subLang); const sub = sl !== 'off' && (this.o.subLang || !isLang(out.lang, sl)) ? tr.text.find((t) => isLang(t.lang, sl) && !t.forced && !t.com) || tr.text.find((t) => isLang(t.lang, sl)) : null; if (tr.text.length) { this.select('text', sub ? sub.i : null); out.sub = sub ? sub.i : null; }
     }
     this.emit('info', out);
   }
@@ -93,10 +95,10 @@ class AV extends Bus {
       const cur = {}; (this.av.getCurrentStreamInfo() || []).forEach((t) => { cur[t.type] = t.index; });
       (this.av.getTotalTrackInfo() || []).forEach((t) => {
         const x = this._json(t.extra_info); const k = t.type === 'AUDIO' ? 'audio' : t.type === 'TEXT' ? 'text' : null;
-        if (k) out[k].push({ i: t.index, lang: String(x.language || x.track_lang || '').trim(), note: k === 'audio' ? codec(x.fourCC) : '', ch: Number(x.channels) || 0, on: cur[t.type] === t.index });
+        if (k) out[k].push({ i: t.index, lang: [x.track_lang, x.language].map((l) => String(l || '').trim()).find((l) => langCode(l)) || '', note: k === 'audio' ? codec(x.fourCC) : '', ch: Number(x.channels) || 0, on: cur[t.type] === t.index });
       });
     } catch (e) { /* δεν παίζει */ }
-    return out;
+    return label(out, this.o && this.o.file);
   }
   select(kind, i) { try { if (kind === 'text') this.av.setSilentSubtitle(i === null); if (i !== null) this.av.setSelectTrack(kind === 'audio' ? 'AUDIO' : 'TEXT', i); return true; } catch (e) { return false; } }
   stop() { this.seq++; clearTimeout(this.guard); this._close(); this.state = 'idle'; this.emit('state', 'idle'); }

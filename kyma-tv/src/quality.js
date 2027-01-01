@@ -40,6 +40,6 @@ export function choose(levels, want, cap) { const l = levels.list; if (l.length 
 
 /* ---------- γλώσσες ---------- */
 const OLD = { gre: 'el', ell: 'el', ger: 'de', deu: 'de', fre: 'fr', fra: 'fr', dut: 'nl', rum: 'ro', cze: 'cs', slo: 'sk', alb: 'sq', chi: 'zh', per: 'fa', ice: 'is', mac: 'mk', may: 'ms', arm: 'hy', geo: 'ka', wel: 'cy', baq: 'eu', bur: 'my', tib: 'bo', eng: 'en', ita: 'it', spa: 'es', tur: 'tr', rus: 'ru', por: 'pt', ara: 'ar', bul: 'bg', srp: 'sr', hrv: 'hr', pol: 'pl' };
-export function langCode(l) { const x = String(l || '').trim().toLowerCase(); if (!x || /^(und|unk|mul|zxx|qaa|none|null)/.test(x)) return ''; if (/^(greek|ελλ)/.test(x)) return 'el'; if (/^english/.test(x)) return 'en'; const a = x.split(/[-_]/)[0]; return OLD[a] || a; }
+export function langCode(l) { const x = String(l || '').trim().toLowerCase(); if (!x || /^(und|unk|mul|zxx|qaa|none|null|notset|\?)/.test(x)) return ''; if (/^(greek|ελλ)/.test(x)) return 'el'; if (/^english/.test(x)) return 'en'; const a = x.split(/[-_]/)[0]; return OLD[a] || a; }
 let names = null;
 export function langName(l) { const c = langCode(l); return c ? langTitle(c) : ''; }

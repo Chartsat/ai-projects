@@ -1,6 +1,6 @@
 // Εντοπίζει και ξεκινά την υπηρεσία της εφαρμογής μέσα στην τηλεόραση.
 import { isTizen, sleep } from './util.js';
-const PORT = 18477; const PROTO = 2;
+const PORT = 18477; const PROTO = 3;
 export const info = { base: null, node: null, started: false, error: null, tizen: null, model: null, firmware: null, ip: null };
 let starting = null;
 

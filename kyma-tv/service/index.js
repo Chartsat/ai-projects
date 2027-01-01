@@ -12,10 +12,11 @@ import { nameKeys } from '../src/shared/match.js';
 import { limitEpg } from '../src/shared/slim.js';
 import { xc, forget } from '../src/shared/xc.js';
 import { variants } from '../src/shared/hls.js';
+import { readTracks } from '../src/shared/tracks.js';
 
 const PORT = Number((typeof process !== 'undefined' && process.env && process.env.KYMA_PORT) || 18477);
 const DEV = !!(typeof process !== 'undefined' && process.env && process.env.KYMA_DEV);
-const PROTO = 2;
+const PROTO = 3;
 const agents = {
   'http:': new http.Agent({ keepAlive: true, maxSockets: 6 }),
   'https:': new https.Agent({ keepAlive: true, maxSockets: 6 }),
@@ -227,6 +228,19 @@ async function levels(b) {
   return JSON.stringify(variants(body, r.url));
 }
 
+// Γλώσσες ήχου και υποτίτλων από την αρχή του αρχείου. Κάθε σύνδεση κλείνει αμέσως, γιατί πολλοί
+// πάροχοι επιτρέπουν μόνο μία και τη χρειάζεται ο player.
+async function tracks(b) {
+  let url = b.url; const until = Date.now() + (b.limit || 3500);
+  const read = async (from, len) => {
+    const left = until - Date.now(); if (left < 100) throw fail('timeout', 'timeout');
+    const r = await open(url, { headers: Object.assign({ Accept: '*/*' }, b.headers, { Range: 'bytes=' + from + '-' + (from + len - 1) }), timeout: left, insecure: b.insecure, fresh: true }, 0);
+    url = r.url; const code = r.res.statusCode; if (code !== 206 && !(code === 200 && !from)) { r.stop(); throw fail('http', 'HTTP ' + code); }
+    return new Promise((resolve, reject) => { const parts = []; let n = 0; const end = () => { r.stop(); resolve(new Uint8Array(Buffer.concat(parts).subarray(0, len))); }; r.res.on('data', (c) => { parts.push(c); n += c.length; if (n >= len) end(); }); r.res.on('end', end); r.res.on('error', reject); r.res.on('aborted', () => reject(fail('network', 'connection cut'))); });
+  };
+  try { const t = await readTracks(read); log('tracks ' + t.kind + ' ' + t.tracks.map((x) => x.type[0] + ':' + (x.guess ? '?' : x.lang || '-')).join(' ')); return JSON.stringify(t); } catch (e) { log('tracks ' + (e.kind || '') + ' ' + e.message); return '{"tracks":[]}'; }
+}
+
 /* ---------- διακομιστής ---------- */
 // Δέχεται μόνο όποιον τρέχει πάνω στην ίδια την τηλεόραση: loopback, ή αίτημα από τη δική της IP προς
 // τον εαυτό της (στο Tizen 10 η σελίδα ίσως φτάνει εδώ μόνο έτσι). Ιστοσελίδες του browser απορρίπτονται.
@@ -237,7 +251,7 @@ function allowed(req) {
   const o = req.headers.origin;
   return DEV || !o || !/^https?:/i.test(o);
 }
-const routes = { '/xc': xtream, '/xmltv': xmltv, '/probe': probe, '/variants': levels, '/part': part, '/free': free };
+const routes = { '/xc': xtream, '/xmltv': xmltv, '/probe': probe, '/variants': levels, '/tracks': tracks, '/part': part, '/free': free };
 
 const server = http.createServer((req, res) => {
   const path = req.url.split('?')[0];

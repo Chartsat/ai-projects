@@ -2,6 +2,7 @@
 import { $, esc, ico, hm, dur, now, clamp, debounce, h } from './util.js';
 import { S, settings } from './store.js';
 import { backend, screensaver, UAS } from './player.js';
+import { fileTracks, readable, trackName, trackItems } from './tracks.js';
 import { lib, visibleChannels, liveMenu, genreTitle, byNumber, chNum, watched, favs, hidden, progress, recent } from './library.js';
 import * as epg from './epg.js';
 import { explain } from './errors.js';
@@ -33,6 +34,7 @@ function bind() {
 }
 // Δώδεκα δευτερόλεπτα χωρίς πρόβλημα: αυτός ο τρόπος δουλεύει, κράτησέ τον.
 function steady() {
+  if (peeked) { const bad = know('_peek').bad || 0; if (drops) learn('_peek', { bad: bad + 1 }); else if (bad) learn('_peek', { bad: 0 }); peeked = false; }
   good = true; drops = 0; if (P.mode !== 'live' || !P.ch) return; if (!counted) { counted = true; watched(P.ch.id); } if ((know(P.ch.id).way || 0) !== attempt) learn(P.ch.id, { way: attempt });
   if (lib.source && lib.source.worked && lib.source.worked()) S.set('conf', { ...S.get('conf', {}), fmt: lib.source.fmt });
 }
@@ -43,7 +45,7 @@ const breathe = () => { const w = (lib.source && lib.source.single ? 450 : 120) 
 function plan(n) { const a = settings.ua === 'vlc' ? 'vlc' : 'tv'; return { ua: n < 2 ? a : a === 'vlc' ? 'tv' : 'vlc' }; }
 
 function full(v) { P.full = v; document.body.classList.toggle('full', v); document.body.classList.toggle('behind', !v && P.mode === 'live'); if (!v) { closeList(); root().classList.remove('osd'); } }
-function reset() { seq++; sid++; clearTimeout(retryT); clearTimeout(stableT); attempt = 0; drops = 0; good = false; reconnecting = false; fmt = null; masterUrl = ''; subOn = null; err = null; if (be && be.state !== 'idle') lastStop = Date.now(); seekTo = null; $('#subs').textContent = ''; }
+function reset() { seq++; sid++; peeked = false; clearTimeout(retryT); clearTimeout(stableT); attempt = 0; drops = 0; good = false; reconnecting = false; fmt = null; masterUrl = ''; subOn = null; err = null; if (be && be.state !== 'idle') lastStop = Date.now(); seekTo = null; $('#subs').textContent = ''; }
 
 /* ---------- ζωντανά ---------- */
 const tuneSoon = debounce(() => tune(), 260);
@@ -76,12 +78,20 @@ export function zap(d) {
 /* ---------- αρχείο, ταινίες, επεισόδια ---------- */
 export function playArchive(prog) { const ch = lib.byId.get(prog.ch); bind(); savePos(true); reset(); be.stop(); Object.assign(P, { mode: 'archive', ch, prog, it: null, ep: null, season: null, seasons: null }); full(true); startVod(0); }
 export function playVod(it, o = {}) { bind(); savePos(true); reset(); be.stop(); Object.assign(P, { mode: 'vod', it, ep: o.ep || null, season: o.season || null, seasons: o.seasons || null, ch: null, prog: null }); full(true); startVod(o.start || 0); }
+// Διαβάζει τις γλώσσες πριν ανοίξει η ταινία, ποτέ ταυτόχρονα: ο λογαριασμός ίσως επιτρέπει μία σύνδεση.
+// Αν δύο φορές η ταινία δεν ξεκίνησε αμέσως μετά από αυτό, ο πάροχος το βλέπει ως δεύτερη σύνδεση και σταματά.
+let peeked = false;
+async function peek(url, ua) {
+  if (P.mode !== 'vod' || app.demo || (know('_peek').bad || 0) >= 2) return null; if (!readable(url)) return fileTracks(url, ua);
+  const f = await fileTracks(url, ua); peeked = true; lastStop = Date.now(); await breathe(); return f;
+}
 async function startVod(start) {
   const me = ++seq; startPos = start; const p = plan(attempt); root().classList.add('buffering'); osd(6000); if (lib.source) lib.source.playing = true;
   try {
     await breathe(); if (me !== seq) return;
     let url = P.mode === 'archive' ? await lib.source.archiveLink(P.prog, attempt) : await lib.source.vodLink(P.it, P.ep, attempt); if (me !== seq) return;
-    lastUa = UAS[p.ua]; const q = await narrow(url, me); if (!q) return; url = q.url; lastUrl = url; be.open(url, { start, ...q.o, buffer: bufferFor(), uhd: UHD.test(P.it ? P.it.t : P.ch.n), length: P.prog ? P.prog.e - P.prog.s : (P.it && P.it.dur * 60) || 0, ...lib.source.streamHeaders(url, lastUa) });
+    lastUa = UAS[p.ua]; const q = await narrow(url, me); if (!q) return; url = q.url; lastUrl = url; const h = lib.source.streamHeaders(url, lastUa); const file = await peek(url, h.ua); if (me !== seq) return;
+    be.open(url, { start, ...q.o, file, buffer: bufferFor(), uhd: UHD.test(P.it ? P.it.t : P.ch.n), length: P.prog ? P.prog.e - P.prog.s : (P.it && P.it.dur * 60) || 0, ...h });
   } catch (e) { if (me === seq) onError({ kind: 'source', text: explain(e), fatal: true }); }
 }
 function total() { return (be && be.length) || (P.prog ? P.prog.e - P.prog.s : 0) || (P.ep && P.ep.dur) || (P.it ? P.it.dur * 60 : 0); }
@@ -200,17 +210,16 @@ export const PIC = { auto: txk('Automatic, as the stream says'), fit: txk('Whole
 export const shiftText = (x, none) => (x ? (x > 0 ? '+' : '−') + txn(Math.abs(x), '{n} hour', '{n} hours') : none);
 // Η επιλογή γλώσσας και ανάλυσης κρατιέται για το κανάλι, και για όλα τα επεισόδια της σειράς.
 const mine = () => (P.ch ? P.ch.id : P.it ? 'v' + P.it.type + P.it.id : 'x');
-const trackName = (t, i, what) => (langName(t.lang) || what + ' ' + (i + 1)) + (t.note ? ', ' + t.note + (t.ch === 6 ? ' 5.1' : t.ch === 8 ? ' 7.1' : '') + (/DTS|TrueHD/.test(t.note) ? ' (' + tx('not supported') + ')' : '') : '');
 async function pickAudio() {
   const ses = sid;
   const a = be.tracks().audio; if (a.length < 2) { toast(a.length ? tx('The stream has only one audio track: {name}', { name: trackName(a[0], 0, tx('Audio')) }) : tx('The stream does not say which audio tracks it has.')); return; }
-  const r = await menu({ title: tx('Audio language'), side: true, items: a.map((t, i) => ({ t: trackName(t, i, tx('Audio')), v: t.i, on: t.on })) }); if (r === null || ses !== sid) return; const t = a.find((x) => x.i === r);
+  const r = await menu({ title: tx('Audio language'), side: true, items: trackItems(a, tx('Audio')).map((x, i) => ({ ...x, on: a[i].on })) }); if (r === null || ses !== sid) return; const t = a.find((x) => x.i === r);
   if (be.select('audio', r)) { learn(mine(), { al: langCode(t.lang) || undefined }); fmt = { ...fmt, ac: t.note, ch: t.ch }; toast(tx('Audio: {name}', { name: trackName(t, a.indexOf(t), tx('Audio')) }), { icon: 'check' }); } else toast(tx('The TV did not accept this audio track.'));
 }
 async function pickSubs() {
   const ses = sid;
   const x = be.tracks().text; if (!x.length) { toast(tx('This stream has no subtitles.')); return; }
-  const r = await menu({ title: tx('Subtitles'), side: true, items: [{ t: tx('No subtitles'), v: 'off', on: !subOn }].concat(x.map((t, i) => ({ t: trackName(t, i, tx('Subtitles')), v: t.i, on: subOn === t.i })), { t: tx('Size'), sub: tx(SIZE[settings.subSize]), icon: 'subs', v: 'size' }) });
+  const r = await menu({ title: tx('Subtitles'), side: true, items: [{ t: tx('No subtitles'), v: 'off', on: !subOn }].concat(trackItems(x, tx('Subtitles')).map((y) => ({ ...y, on: subOn === y.v })), { t: tx('Size'), sub: tx(SIZE[settings.subSize]), icon: 'subs', v: 'size' }) });
   if (r === null || ses !== sid) return; if (r === 'size') { const k = Object.keys(SIZE); const z = await menu({ title: tx('Subtitle size'), side: true, items: k.map((v) => ({ t: tx(SIZE[v]), v, on: v === settings.subSize })) }); if (z) { settings.subSize = z; subSize(); } return; }
   be.select('text', r === 'off' ? null : r); subOn = r === 'off' ? null : r; $('#subs').textContent = ''; const t = x.find((y) => y.i === r); learn(mine(), { sl: r === 'off' ? 'off' : langCode(t.lang) || undefined }); toast(r === 'off' ? tx('Subtitles off') : tx('Subtitles: {name}', { name: trackName(t, x.indexOf(t), tx('Subtitles')) }), { icon: 'check' });
 }

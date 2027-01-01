@@ -1,6 +1,6 @@
 {
   "name": "kyma-tv",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "IPTV player for Samsung Tizen TVs: M3U, Xtream, TV guide, catch-up",
   "scripts": {

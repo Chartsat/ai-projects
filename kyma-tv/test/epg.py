@@ -1,0 +1,25 @@
+# Αποθηκευμένο πρόγραμμα: κάθε πότε κατεβαίνει, τι γίνεται όταν τελειώνει ή όταν ο πάροχος δεν απαντά.
+from common import *
+AGE="""(h)=>new Promise((res)=>{const r=indexedDB.open('kyma');r.onsuccess=()=>{const s=r.result.transaction('kv','readwrite').objectStore('kv');const g=s.get('epg');g.onsuccess=()=>{const x=g.result;if(!x)return res(null);x.at-=h*3600;if(x.xmlAt)x.xmlAt-=h*3600;const p=s.put(x,'epg');p.onsuccess=()=>{r.result.close();res([x.n,x.at])}}}})"""
+SHORT="""(h)=>new Promise((res)=>{const end=Date.now()/1000+h*3600;const r=indexedDB.open('kyma');r.onsuccess=()=>{const s=r.result.transaction('kv','readwrite').objectStore('kv');const c=s.openCursor();c.onsuccess=()=>{const k=c.result;if(!k){r.result.close();return res(1)}if(/^epg:/.test(k.key)){const d=k.value;Object.keys(d.data).forEach(i=>{d.data[i]=d.data[i].filter(p=>p[0]<end)});k.update(d)}k.continue()}}})"""
+n=lambda what='/xmltv.php': sum(1 for x in seen() if x.get('a','').startswith(what))
+async def go(pg,wait=1600): await pg.reload(); await ready(pg); await pg.wait_for_timeout(wait)
+async def main():
+    async with async_playwright() as p:
+        down(); up(); b,pg=await new(p); await login(pg); await keys(pg,'E'); await ready(pg); await pg.wait_for_timeout(2500); ok('πρώτη φορά κατεβαίνει',n()==1,n()); await pg.wait_for_timeout(6500)
+        cov=await J(pg,"kyma.epg.coverage().with"); await go(pg); ok('ανοίγει ξανά χωρίς λήψη, με όλο το πρόγραμμα',n()==1 and await J(pg,"kyma.epg.coverage().with")==cov,[n(),cov])
+        await pg.evaluate(AGE,20); await go(pg); ok('κάθε μέρα: στις 20 ώρες όχι ακόμη',n()==1,n()); await pg.evaluate(AGE,3); await go(pg,2500); ok('κάθε μέρα: στις 23 ώρες ναι',n()==2,n()); await pg.wait_for_timeout(6500)
+        for every,age,want,name in [(72,68,0,'3 μέρες: όχι νωρίτερα'),(72,4,1,'3 μέρες: τότε ναι'),(168,160,0,'εβδομάδα: όχι νωρίτερα'),(-1,900,0,'μόνο όταν το ζητήσω: ποτέ μόνο του'),(0,0,1,'σε κάθε άνοιγμα'),(6,5,0,'6 ώρες: όχι νωρίτερα'),(6,2,1,'6 ώρες: τότε ναι')]:
+            await J(pg,f"(kyma.settings.epgEvery={every},kyma.S.flush())"); await pg.wait_for_timeout(300); a=n(); await pg.evaluate(AGE,age); await go(pg,2500); ok(name,n()-a==want,[n()-a,want]); await pg.wait_for_timeout(6300 if want else 100)
+        # τελειώνει πριν το διάστημα
+        await J(pg,"(kyma.settings.epgEvery=168,kyma.S.flush())"); await pg.wait_for_timeout(300); a=n(); await pg.evaluate(SHORT,1); await pg.evaluate(AGE,10); await go(pg,2500); ok('τελειώνει νωρίτερα: ανανεώνεται νωρίτερα',n()-a==1,n()-a); await pg.wait_for_timeout(6500)
+        a=n(); await pg.evaluate(SHORT,1); await pg.evaluate(AGE,1); await go(pg,2000); ok('όχι όμως συνέχεια, τουλάχιστον 4 ώρες μετά',n()-a==0,n()-a)
+        # ανανέωση με το χέρι και επιλογή από τις ρυθμίσεις
+        await J(pg,"kyma.epg.refreshAll()"); await pg.wait_for_timeout(1500); ok('«Ανανέωση τώρα» κατεβάζει',n()-a==1,n()-a); await J(pg,"(kyma.app.mem.set=1,kyma.app.go('settings'))"); await pg.wait_for_timeout(300); t=await T(pg,'.sets'); ok('δείχνει πότε ενημερώθηκε και έως πότε φτάνει','Σήμερα, ' in t and 'Αποθηκευμένο έως' in t and 'Μία φορά την εβδομάδα' in t,t); await keys(pg,'R W100'); await pg.screenshot(path=shot('epg1')); await keys(pg,'E W300'); await pg.screenshot(path=shot('epg2')); await keys(pg,'U E W300'); t=await T(pg,'.sets'); ok('επιλογή από το μενού',await J(pg,"kyma.settings.epgEvery")==72 and 'Κάθε 3 μέρες' in t,t); await pg.wait_for_timeout(6500)
+        # ο πάροχος δεν απαντά: μένει το παλιό
+        await J(pg,"kyma.S.flush()"); await pg.evaluate(AGE,80); down(); up('noepg'); await go(pg,2500); ok('χωρίς απάντηση μένει το αποθηκευμένο',await J(pg,"kyma.epg.coverage().with")>=34 and await J(pg,"kyma.epg.stat.bulk")=='fail',await J(pg,"[kyma.epg.coverage(),kyma.epg.stat.bulk]")); await J(pg,"(kyma.app.mem.set=1,kyma.app.go('settings'))"); await pg.wait_for_timeout(300); ok('και το λέει','Δεν απάντησε, δείχνει το πρόγραμμα από' in await T(pg,'.sets')); await pg.screenshot(path=shot('epg3')); ok('χωρίς σφάλματα',not pg.errs,pg.errs); await b.close(); down()
+        # επιπλέον XMLTV: ακολουθεί το ίδιο διάστημα. Κανάλια που επανέρχονται παίρνουν πρόγραμμα χωρίς αναμονή ημερών.
+        up(); b,pg=await new(p); await J(pg,f"(kyma.settings.xmltv='{XP}/epg.xml.gz',kyma.L.hidden.set('itv','cats',['1','2','3','4'].map(id=>({{id,t:id}})),true))"); await login(pg); await keys(pg,'E'); await ready(pg); await pg.wait_for_timeout(10500); x=lambda: sum(1 for s in seen() if s.get('a')=='/epg.xml.gz'); k=x(); c0=n(); await go(pg); ok('XMLTV: όχι σε κάθε άνοιγμα',k==1 and x()==1,[k,x()]); await pg.evaluate(AGE,25); await go(pg,3500); ok('XMLTV: μετά από μία μέρα ναι',x()==2,x()); await pg.wait_for_timeout(7000)
+        a=n(); await J(pg,"kyma.L.hidden.set('itv','cats',['1','2','3','4'].map(id=>({id})),false)"); await pg.wait_for_timeout(11500); ok('επαναφορά 23 καναλιών: έρχεται το πρόγραμμά τους',n()-a==1 and await J(pg,"kyma.epg.coverage().with")>=34,[n()-a,await J(pg,"kyma.epg.coverage()")]); ok('χωρίς σφάλματα',not pg.errs,pg.errs); await b.close(); down()
+    done()
+asyncio.run(main())

@@ -29,12 +29,12 @@ http.createServer((req, res) => {
   const send = (c, b, t = 'application/json') => { res.writeHead(c, { 'Content-Type': t, ...cors }); res.end(typeof b === 'string' ? b : JSON.stringify(b)); };
   if (u.pathname === '/_seen') return send(200, seen);
   if (u.pathname === '/list.m3u') return send(200, list(), 'audio/x-mpegurl'); if (u.pathname === '/page.html') return send(200, '<html>no</html>', 'text/html'); if (u.pathname === '/dead.m3u') return send(404, '');
-  if (u.pathname === '/epg.xml.gz') { res.writeHead(200, { 'Content-Type': 'application/gzip' }); return res.end(extraEpg()); }
+  if (u.pathname === '/epg.xml.gz') { seen.push({ a: '/epg.xml.gz' }); res.writeHead(200, { 'Content-Type': 'application/gzip' }); return res.end(extraEpg()); }
   const m = /^\/(live|movie|series|timeshift)\/([^/]+)\/([^/]+)\/(.+)$/.exec(u.pathname);
   if (m) {
-    seen.push({ path: u.pathname, ua: req.headers['user-agent'] }); if (decodeURIComponent(m[2]) !== U || decodeURIComponent(m[3]) !== P) return send(403, ''); if (MODE === 'tsonly' && /m3u8$/.test(m[4])) return send(404, ''); if (MODE === 'limit') return send(458, '');
+    seen.push({ path: u.pathname, ua: req.headers['user-agent'], range: req.headers.range }); if (decodeURIComponent(m[2]) !== U || decodeURIComponent(m[3]) !== P) return send(403, ''); if (MODE === 'tsonly' && /m3u8$/.test(m[4])) return send(404, ''); if (MODE === 'limit') return send(458, '');
     if (MODE === 'abr' && m[1] === 'live' && /^\d+\.m3u8$/.test(m[4]) && !req.headers['sec-fetch-dest']) return send(200, '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6200000,RESOLUTION=1920x1080\nv1080_' + m[4] + '\n#EXT-X-STREAM-INF:BANDWIDTH=3100000,RESOLUTION=1280x720\nv720_' + m[4] + '\n', 'application/x-mpegURL');
-    const f = path.join(dir, 'clip.webm'); const size = fs.statSync(f).size; const r = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ''); const a = r ? +r[1] : 0; const b = r && r[2] ? +r[2] : size - 1;
+    if (MODE === 'stuck' && m[1] !== 'live') return undefined; const f = MODE === 'subs' && m[1] === 'movie' ? '/tmp/kyma-subs.mkv' : MODE === 'subs' && m[1] === 'series' ? '/tmp/kyma-subs.mp4' : path.join(dir, 'clip.webm'); const size = fs.statSync(f).size; const r = /bytes=(\d+)-(\d*)/.exec(req.headers.range || ''); const a = r ? +r[1] : 0; const b = r && r[2] ? +r[2] : size - 1;
     res.writeHead(r ? 206 : 200, { 'Content-Type': 'video/webm', 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1, ...(r ? { 'Content-Range': `bytes ${a}-${b}/${size}` } : {}), ...cors }); return fs.createReadStream(f, { start: a, end: b }).pipe(res);
   }
   if (u.pathname !== '/player_api.php' && u.pathname !== '/xmltv.php') return send(404, '<html>404</html>', 'text/html');

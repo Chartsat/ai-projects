@@ -210,7 +210,6 @@
  "No reply": "Δεν απάντησε",
  "None": "Καμία",
  "Per channel only": "Μόνο ανά κανάλι",
- "Updated at {time}": "Ενημερώθηκε στις {time}",
  "Not yet": "Όχι ακόμη",
  "XMLTV source": "Πηγή XMLTV",
  "Fills in channels the provider gives no guide for. Accepts .xml and .xml.gz. Channel names are matched automatically.": "Συμπληρώνει όσα κανάλια δεν έχουν πρόγραμμα από τον πάροχο. Δέχεται .xml και .xml.gz. Τα ονόματα ταιριάζουν αυτόματα, ελληνικά ή λατινικά.",
@@ -428,5 +427,19 @@
  "Season {n}": "Σεζόν {n}",
  "Extras": "Έξτρα",
  "{n} connection at a time": "{n} ταυτόχρονη σύνδεση",
- "{n} connections at a time": "{n} ταυτόχρονες συνδέσεις"
+ "{n} connections at a time": "{n} ταυτόχρονες συνδέσεις",
+ "Last update": "Τελευταία ενημέρωση",
+ "No reply, showing the guide from {time}": "Δεν απάντησε, δείχνει το πρόγραμμα από {time}",
+ "Stored until": "Αποθηκευμένο έως",
+ "Update the guide": "Ανανέωση προγράμματος",
+ "In between, the stored guide is shown, so it appears at once. If it runs out sooner, it is updated sooner.": "Στο ενδιάμεσο δείχνει το αποθηκευμένο, οπότε εμφανίζεται αμέσως. Αν τελειώνει νωρίτερα, ανανεώνεται νωρίτερα.",
+ "With “Refresh now”": "Με το «Ανανέωση τώρα»",
+ "Only when I ask": "Μόνο όταν το ζητήσω",
+ "Every time the app opens": "Κάθε φορά που ανοίγει",
+ "Every {n} hours": "Κάθε {n} ώρες",
+ "Every day": "Κάθε μέρα",
+ "Once a week": "Μία φορά την εβδομάδα",
+ "Every {n} days": "Κάθε {n} μέρες",
+ "foreign parts only": "μόνο ξένοι διάλογοι",
+ "commentary": "σχολιασμός"
 }

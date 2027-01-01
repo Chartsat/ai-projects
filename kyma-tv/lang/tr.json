@@ -210,7 +210,6 @@
  "No reply": "Yanıt yok",
  "None": "Yok",
  "Per channel only": "Yalnızca kanal başına",
- "Updated at {time}": "{time} saatinde güncellendi",
  "Not yet": "Henüz değil",
  "XMLTV source": "XMLTV kaynağı",
  "Fills in channels the provider gives no guide for. Accepts .xml and .xml.gz. Channel names are matched automatically.": "Sağlayıcının rehber vermediği kanalları tamamlar. .xml ve .xml.gz kabul eder. Kanal adları kendiliğinden eşleşir.",
@@ -428,5 +427,19 @@
  "Season {n}": "{n}. sezon",
  "Extras": "Ekstralar",
  "{n} connection at a time": "Aynı anda {n} bağlantı",
- "{n} connections at a time": "Aynı anda {n} bağlantı"
+ "{n} connections at a time": "Aynı anda {n} bağlantı",
+ "Last update": "Son güncelleme",
+ "No reply, showing the guide from {time}": "Yanıt yok, gösterilen rehber: {time}",
+ "Stored until": "Kayıtlı rehberin sonu",
+ "Update the guide": "Rehberi güncelle",
+ "In between, the stored guide is shown, so it appears at once. If it runs out sooner, it is updated sooner.": "Arada kayıtlı rehber gösterilir, bu yüzden hemen açılır. Daha önce biterse daha önce güncellenir.",
+ "With “Refresh now”": "“Şimdi yenile” ile",
+ "Only when I ask": "Yalnızca ben isteyince",
+ "Every time the app opens": "Uygulama her açıldığında",
+ "Every {n} hours": "{n} saatte bir",
+ "Every day": "Her gün",
+ "Once a week": "Haftada bir",
+ "Every {n} days": "{n} günde bir",
+ "foreign parts only": "yalnızca yabancı bölümler",
+ "commentary": "yorumlu"
 }
