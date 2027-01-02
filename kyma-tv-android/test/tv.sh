@@ -23,7 +23,7 @@ menu 1; shot 05-channels; mark; key DPAD_CENTER; see "TS παίζει" "picture 
 mark; key DPAD_DOWN; see "μόνο HLS: αλλάζει μόνο του τρόπο" "picture .*1280x720" 30; sleep 2; shot 08-hls; mark; fast DPAD_DOWN DPAD_DOWN DPAD_DOWN; see "γρήγορη αλλαγή, τρία κανάλια" "picture" 30; sleep 1; log | tail -n +"$MARK" | grep -c "playing live" | sed 's/^/      άνοιξαν: /'; key DPAD_CENTER; sleep 1; shot 09-list; key BACK; sleep 1; key DPAD_RIGHT; sleep 1; shot 10-options; key BACK
 mark; fast 4; see "παλιά μορφή MPEG-2" "playing" 45; sleep 4; shot 11-mpeg2; mark; fast 1 0; see "κανάλι που δεν παίζει" "state error" 60; sleep 14; shot 12-error; mark; fast 1; see "γυρίζει στο πρώτο" "picture" 30; key BACK; sleep 2; shot 13-behind
 # πρόγραμμα
-key GUIDE; sleep 2; shot 14-guide; fast DPAD_RIGHT DPAD_RIGHT DPAD_DOWN; sleep 1; shot 15-guide2
+menu 2; shot 14-guide; fast DPAD_RIGHT DPAD_RIGHT DPAD_DOWN; sleep 1; shot 15-guide2
 # ταινίες
 menu 3; sleep 3; shot 16-movies; fast DPAD_DOWN DPAD_RIGHT; sleep 1; key DPAD_CENTER; sleep 3; shot 17-title; mark; key DPAD_CENTER; see "ταινία MKV" "picture .*1280x536" 40; see "μόνο οι αναγκαστικοί υπότιτλοι, αφού ο ήχος είναι στη γλώσσα της συσκευής" "subs en" 15; see "24 καρέ" "rate 23.97" 20; sleep 4; shot 18-film; key DPAD_DOWN; sleep 1; shot 19-film-options; key DPAD_CENTER; sleep 1; shot 20-audio; mark; fast DPAD_DOWN DPAD_CENTER; see "ήχος DTS με FFmpeg" "sound .*(ffmpeg|Ffmpeg)" 20; sleep 2; fast DPAD_RIGHT DPAD_RIGHT; sleep 3; shot 21-seek; key BACK; sleep 2; shot 22-title; key BACK; sleep 1
 # σειρές, τακτοποίηση, ρυθμίσεις

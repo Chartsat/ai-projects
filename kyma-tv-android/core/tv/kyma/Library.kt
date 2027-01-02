@@ -75,7 +75,10 @@ class Catalog(val type: String, private val cat: String, private val sort: Strin
     }
 }
 object Favs {
-    private fun raw(t: String): List<Any?> = list(Store.obj("favs")[t]); fun ids(t: String): List<String> = raw(t).map { if (it is Map<*, *>) clean(it["id"]) else clean(it) }; fun items(t: String): List<Item> = raw(t).filterIsInstance<Map<*, *>>().map { Item.from(map(it)) }; fun has(t: String, id: String) = id in ids(t)
+    private fun raw(t: String): List<Any?> = list(Store.obj("favs")[t]); fun ids(t: String): List<String> = raw(t).map { if (it is Map<*, *>) clean(it["id"]) else clean(it) }; fun items(t: String): List<Item> = raw(t).filterIsInstance<Map<*, *>>().map { Item.from(map(it)) }; 
+    // Ρωτιέται για κάθε γραμμή σε κάθε καρέ: το σύνολο φτιάχνεται ξανά μόνο όταν αλλάξει η λίστα.
+    private val of = HashMap<String, Any?>(); private val sets = HashMap<String, Set<String>>()
+    fun has(t: String, id: String): Boolean { val r = Store.obj("favs")[t] ?: return false; if (of[t] !== r) { of[t] = r; sets[t] = ids(t).toHashSet() }; return id in sets[t]!! }
     private fun put(t: String, l: List<Any?>) { Store.set("favs", Store.obj("favs") + (t to l)); Lib.drop(); Lib.starred.emit() }
     fun toggle(t: String, id: String, it: Item? = null): Boolean { val l = raw(t).toMutableList(); val i = ids(t).indexOf(id); if (i >= 0) l.removeAt(i) else l.add(0, it?.json() ?: id); put(t, l); return i < 0 }
     fun arrange(t: String, order: List<String>) { val m = LinkedHashMap<String, Any?>(); raw(t).forEachIndexed { i, x -> m[ids(t)[i]] = x }; val l = order.filter { it in m }.map { m[it] }; put(t, l + m.filterKeys { it !in order }.values) }

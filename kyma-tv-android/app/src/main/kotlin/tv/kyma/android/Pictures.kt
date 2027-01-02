@@ -19,7 +19,7 @@ class Pic(val bmp: Bitmap, val k: Float, val at: Double)
 object Pictures {
     var scale = 1f; var frame = 0; private class Want(val key: String, val url: String, val w: Float, val h: Float, val mode: Int, val r: Float) { @Volatile var seen = 0 }
     private val mem = object : LruCache<String, Pic>((Runtime.getRuntime().maxMemory() / 6).coerceIn(12L shl 20, 56L shl 20).toInt()) { override fun sizeOf(k: String, v: Pic) = v.bmp.allocationByteCount }
-    private val want = LinkedHashMap<String, Want>(); private var running = 0; private val pool = Executors.newFixedThreadPool(3) { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND + 2); r.run() }, "kyma-pic") }; private var written = 0L
+    private val want = LinkedHashMap<String, Want>(); private var running = 0; private val pool = Executors.newFixedThreadPool(3) { r -> Thread({ android.os.Process.setThreadPriority(6); r.run() }, "kyma-pic") }; private var written = 0L
     private val names = HashMap<String, String>(); private val b = StringBuilder()
     fun get(url: String, w: Float, h: Float, mode: Int, r: Float, load: Boolean): Pic? {
         b.setLength(0); b.append(url).append('|').append(w.toInt()).append('x').append(h.toInt()).append('|').append(mode); val key = b.toString(); mem.get(key)?.let { return it }; if (!load || url.startsWith("data:") || Pics.failed(url)) { if (url.startsWith("data:")) Pics.fail(url); return null }

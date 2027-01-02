@@ -132,7 +132,8 @@ object Epg {
 }
 class Reminder(val ch: String, val s: Double, val e: Double, val t: String)
 object Reminders {
-    fun list(): List<Reminder> = Store.arr("reminders").map { val m = map(it); Reminder(clean(m["ch"]), num(m["s"]), num(m["e"]), clean(m["t"])) }
+    private var of: Any? = null; private var all: List<Reminder> = emptyList()
+    fun list(): List<Reminder> { val r = Store.arr("reminders"); if (of !== r) { of = r; all = r.map { val m = map(it); Reminder(clean(m["ch"]), num(m["s"]), num(m["e"]), clean(m["t"])) } }; return all }
     private fun save(l: List<Reminder>) { Store.set("reminders", l.sortedBy { it.s }.map { mapOf("ch" to it.ch, "s" to it.s, "e" to it.e, "t" to it.t) }); Epg.changed.emit() }
     fun has(p: Show) = list().any { it.ch == p.ch && Math.abs(it.s - p.s) < 120 }
     fun toggle(p: Show): Boolean { val had = has(p); save(if (had) list().filter { !(it.ch == p.ch && Math.abs(it.s - p.s) < 120) } else list() + Reminder(p.ch, p.s, p.e, p.t)); return !had }

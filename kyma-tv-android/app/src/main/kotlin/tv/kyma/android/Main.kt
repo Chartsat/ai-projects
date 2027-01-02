@@ -99,7 +99,7 @@ class Main : Activity(), Host {
     fun type(w: Int): Typeface = types.getOrPut(w) { val id = when (w) { 400 -> R.font.w400; 500 -> R.font.w500; 600 -> R.font.w600; 650 -> R.font.w650; else -> R.font.w700 }; if (Build.VERSION.SDK_INT >= 26) resources.getFont(id) else { val f = File(cacheDir, "w$w.ttf"); if (!f.exists()) resources.openRawResource(id).use { i -> f.outputStream().use { i.copyTo(it) } }; Typeface.createFromFile(f) } }
     companion object {
         @android.annotation.SuppressLint("StaticFieldLeak") var live: Main? = null; private var booted = false; private var waiting = false; private var codecs: String? = null; private val types = HashMap<Int, Typeface>(); private val n = AtomicInteger()
-        private val pool = Executors.newFixedThreadPool(5) { r -> Thread({ android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); r.run() }, "kyma-${n.incrementAndGet()}") }
+        private val pool = Executors.newFixedThreadPool(5) { r -> Thread({ android.os.Process.setThreadPriority(4); r.run() }, "kyma-${n.incrementAndGet()}") }
         fun soft(name: String) = name.lowercase().let { it.startsWith("omx.google.") || it.startsWith("c2.android.") || it.contains(".sw.") || it.startsWith("ffmpeg") || it.startsWith("libffmpeg") }
     }
 }

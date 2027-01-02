@@ -53,7 +53,7 @@ import tv.kyma.*
         .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(a, http), DefaultExtractorsFactory().setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES or DefaultTsPayloadReaderFactory.FLAG_DETECT_ACCESS_UNITS or DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS).setConstantBitrateSeekingEnabled(true)).setLoadErrorHandlingPolicy(retry))
         .setAudioAttributes(AudioAttributes.Builder().setUsage(M.USAGE_MEDIA).setContentType(M.AUDIO_CONTENT_TYPE_MOVIE).build(), true).setHandleAudioBecomingNoisy(false).setReleaseTimeoutMs(2500).build().also { x -> x.addListener(this); x.addAnalyticsListener(this); x.setVideoChangeFrameRateStrategy(M.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF); x.setVideoFrameMetadataListener { t, _, f, _ -> beat(t, f) }; x.setVideoSurfaceHolder(video.holder) }
     private fun drop() { p.removeListener(this); p.removeAnalyticsListener(this); p.release() }
-    private var hls = false; private var swapped = false; private var shown = false; private var chosen = false; private var vf: Format? = null; private var af: Format? = null; private var vdec = ""; private var adec = ""; private var dropped = 0; private var fps = 0f; private var matched = false; private var stuckAt = 0L; private var lastPos = -1L; private var lastBuf = -1L; private var size = VideoSize.UNKNOWN; private var initFails = 0
+    private var hls = false; private var swapped = false; private var shown = false; private var chosen = false; private var vf: Format? = null; private var af: Format? = null; private var vdec = ""; private var adec = ""; private var dropped = 0; private var fps = 0f; private var matched = false; private var stuckAt = 0L; private var lastPos = -1L; private var lastBuf = -1L; private var size = VideoSize.UNKNOWN; private var initFails = 0; private var switchedAt = -60000L
     private val watch = Later(1000); private val resume = Later(); private val rest = Later(900)
     override val pos get() = maxOf(0L, p.currentPosition) / 1000.0; override val length get() = if (s?.live == true || p.duration == M.TIME_UNSET || p.isCurrentMediaItemDynamic) 0.0 else p.duration / 1000.0
     override fun listen(l: Listener?) { this.l = l; if (l == null) { watch.stop(); resume.stop(); rest.stop(); drop(); video.on(false); a.rate.rest() } }
@@ -87,8 +87,11 @@ import tv.kyma.*
         if (!swapped && (odd || c == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED || c == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED || (c == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED && !shown))) { swapped = true; return begin(x, !hls, x.start) }
         // Ο αποκωδικοποιητής αργεί καμιά φορά να ελευθερωθεί από το προηγούμενο κανάλι: μία ακόμη προσπάθεια πριν θεωρηθεί πρόβλημα.
         if ((c == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || c == PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED || c == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED || c == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) && initFails++ < 1) { val at = pos; resume.go(350) { if (s === x) { if (x.live) p.seekToDefaultPosition() else p.seekTo((at * 1000).toLong()); p.prepare() } }; return }
+        // Όταν η τηλεόραση αλλάζει Hz, το HDMI κλείνει για λίγο και μαζί του ο ήχος. Δεν είναι βλάβη: ξαναπιάνει αμέσως μετά.
+        val sound = c == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED || c == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED
+        if (sound && SystemClock.elapsedRealtime() - switchedAt < 8000) { val at = pos; resume.go(900) { if (s === x) { if (x.live) p.seekToDefaultPosition() else p.seekTo((at * 1000).toLong()); p.prepare(); p.play() } }; return }
         // Η τηλεόραση λέει ότι δέχεται Dolby ή DTS αλλά δεν το παίζει: από εδώ και πέρα ο ήχος αποκωδικοποιείται στο κουτί.
-        if ((c == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED || c == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED) && !pcm && Settings.b("pass")) { pcm = true; val at = pos; drop(); p = build(); return begin(x, hls, if (x.live) 0.0 else at) }
+        if (sound && !pcm && Settings.b("pass")) { pcm = true; val at = pos; drop(); p = build(); return begin(x, hls, if (x.live) 0.0 else at) }
         watch.stop(); state = "error"; l?.error(PlayError(when { code > 0 -> "network"; c == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT || c == PlaybackException.ERROR_CODE_TIMEOUT -> "timeout"; c in 2000..2999 -> "network"; c in 3000..3999 || c in 4000..4999 -> "format"; else -> "unknown" }, e.errorCodeName.removePrefix("ERROR_CODE_").lowercase().replace('_', ' ') + (e.cause?.message?.let { ": " + Regex("\\w+://\\S+").replace(it, "…").take(80) } ?: ""), code))
     }
     // Ροή που πάγωσε χωρίς να πει τίποτα: ούτε παίζει ούτε κατεβαίνει κάτι καινούργιο.
@@ -96,9 +99,8 @@ import tv.kyma.*
 
     /* ---------- καρέ ανά δευτερόλεπτο ---------- */
     private val times = java.util.TreeSet<Long>()
-    private fun beat(t: Long, f: Format) { if (matched) return; if (f.frameRate > 10) { matched = true; val r = f.frameRate; Ui.host.post { rate(r) }; return }; times.add(t); if (times.size < 42) return; matched = true; val d = times.toList().zipWithNext { x, y -> y - x }.sorted(); times.clear(); val m = d[d.size / 2]; val near = d.filter { Math.abs(it - m) < m / 4 }; val r = if (near.isEmpty()) 0f else (1e6 * near.size / near.sum()).toFloat(); Ui.host.post { rate(clean(r)) } }
-    private fun clean(r: Float): Float = listOf(23.976f, 24f, 25f, 29.97f, 30f, 48f, 50f, 59.94f, 60f).minByOrNull { Math.abs(it - r) }!!.let { if (Math.abs(it - r) < it * .004f) it else r }
-    private fun rate(r: Float) { val x = s ?: return; fps = r; val go = a.rate.match(r); a.log("rate $r, ${a.rate.last}, $vdec"); tell()
+    private fun beat(t: Long, f: Format) { if (matched) return; if (f.frameRate > 10) { matched = true; val r = f.frameRate; Ui.host.post { rate(r) }; return }; times.add(t); if (times.size < 42) return; matched = true; val t = times.toLongArray(); times.clear(); val r = frameRate(t); Ui.host.post { rate(r) } }
+    private fun rate(r: Float) { val x = s ?: return; fps = r; val go = a.rate.match(r); if (go) switchedAt = SystemClock.elapsedRealtime(); a.log("rate $r, ${a.rate.last}, $vdec"); tell()
         // Η τηλεόραση μένει μαύρη για λίγο όταν αλλάζει Hz. Οι ταινίες περιμένουν, για να μη χαθεί η αρχή.
         if (go && !x.live && p.playWhenReady) { p.pause(); resume.go(2000) { if (s === x) p.play() } } }
 

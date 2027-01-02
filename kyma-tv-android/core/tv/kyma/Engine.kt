@@ -19,6 +19,12 @@ interface Engine {
 }
 fun quality(w: Int, h: Int) = if (h == 0) "" else if (w >= 7000) "8K" else if (w >= 3200) "4K" else if (w >= 1800 || h >= 1000) "1080p" else if (w >= 1200) "720p" else "${h}p"
 
+// Καρέ ανά δευτερόλεπτο από τις στιγμές (σε εκατομμυριοστά) μερικών καρέ στη σειρά.
+fun frameRate(t: LongArray): Float {
+    val d = t.toList().zipWithNext { x, y -> y - x }.sorted(); val m = d[d.size / 2]; val near = d.filter { Math.abs(it - m) < m / 4 }; if (near.isEmpty() || m <= 0) return 0f; val r = (1e6 * near.size / near.sum()).toFloat()
+    // Τα MKV στρογγυλεύουν στο χιλιοστό, και τότε το 24 από το 23,976 δεν ξεχωρίζει. Οι ταινίες είναι σχεδόν πάντα 23,976.
+    val rough = t.all { it % 1000 == 0L }; val known = if (rough) listOf(23.976f, 25f, 29.97f, 48f, 50f, 59.94f) else listOf(23.976f, 24f, 25f, 29.97f, 30f, 48f, 50f, 59.94f, 60f); val best = known.minByOrNull { Math.abs(it - r) }!!; return if (Math.abs(best - r) < best * .004f) best else r
+}
 // Το καλύτερο Hz για τόσα καρέ: ακέραιο πολλαπλάσιο, όσο πιο ακριβές γίνεται, έως 60 αν υπάρχει.
 fun pickRate(fps: Float, rates: List<Float>, now: Float): Int {
     var best = -1; var score = 1e9f; for ((i, r) in rates.withIndex()) { val n = Math.round(r / fps); if (n < 1) continue; val off = Math.abs(r / fps - n) / n; if (off > .0025f) continue; val s = off * 1000 + (if (r > 61f) 2f else 0f) + (if (r < 47f && fps > 24.5f) 1f else 0f) + (if (n > 1 && fps < 24.5f) .6f else 0f) + if (Math.abs(r - now) < .005f) -.3f else 0f; if (s < score) { score = s; best = i } }; return best

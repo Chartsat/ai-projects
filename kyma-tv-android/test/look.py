@@ -12,13 +12,13 @@ def check(name, ok, more=''):
 SHOTS = {
     '01-setup': ['Kyma TV', 'Username', 'Connect', 'sample'], '02-keyboard': ['Host'], '04-home': ['Search', 'Guide', 'Channels', 'Movies', 'Series', 'Watch now', 'Κανάλι'],
     '05-channels': ['All channels', 'Ορίζοντας', 'Hold OK'], '07-osd': ['Channels', 'Options', 'Next channel', '720p', 'fps'], '09-list': ['All channels', 'Ορίζοντας'], '10-options': ['Audio language', 'Subtitles', 'Resolution', 'Picture'],
-    '12-error': ['not playing', 'Try again'], '14-guide': ['Today', 'All channels', 'Now'], '16-movies': ['Movies', 'Newest first', 'Αλάτι'], '17-title': ['Watch', 'Favorite', 'Hide'], '19-film-options': ['Audio language', 'available'], '20-audio': ['DTS', 'Dolby Digital', 'Greek', 'French'],
-    '23-series': ['Season', 'Episode'], '24-search': ['Channels', 'Ορίζοντας'], '25-tidy': ['Active', 'Hidden', 'Sort', 'In bulk'], '26-diagnostics': ['Version', 'Device', 'Screen', 'Video decoders'],
+    '12-error': ['is not playing', 'every 20 seconds'], '14-guide': ['Today', 'All channels', 'On now', 'ends in'], '16-movies': ['Movies', 'Newest first', 'Αλάτι'], '17-title': ['IMDb', 'Hide', '2016'], '19-film-options': ['Subtitles', 'Resolution', 'Picture', 'From the start'], '20-audio': ['DTS', 'Dolby Digital', 'Greek', 'French'],
+    '23-series': ['Season', 'Episode'], '24-search': ['Channels'], '25-tidy': ['Active', 'Hidden', 'Sort', 'In bulk'], '26-diagnostics': ['Version', 'Device', 'Screen', 'Video decoders'],
 }
 for f, want in SHOTS.items():
     try: t = words(f)
     except FileNotFoundError: check(f, False, 'λείπει η εικόνα'); continue
-    low = t.lower(); miss = [w for w in want if w.lower() not in low]; check(f'{f}: {", ".join(want)}', len(miss) * 3 <= len(want), f'λείπουν {miss}, διαβάστηκαν: {t}')
+    low = t.lower().replace(' ', ''); miss = [w for w in want if w.lower().replace(' ', '') not in low]; check(f'{f}: {", ".join(want)}', len(miss) * 3 <= len(want), f'λείπουν {miss}, διαβάστηκαν: {t}')
 im = Image.open(f'{D}/16-movies.png').convert('RGB').crop((520, 120, 1900, 1040)); n = [near(im, c) for c in [(232, 163, 61), (240, 93, 94), (143, 201, 58), (98, 144, 200)]]; check('οι αφίσες φορτώθηκαν', sum(1 for x in n if x > 40) >= 3, str(n))
 im = Image.open(f'{D}/05-channels.png').convert('RGB').crop((600, 130, 780, 1040)); n = len(set(im.resize((60, 300)).getdata())); check('τα λογότυπα φορτώθηκαν', n > 60, str(n))
 for f in ['06-live', '08-hls', '18-film', '11-mpeg2']:

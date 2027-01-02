@@ -47,7 +47,7 @@ class Ask(private val title: String, private val sub: String, private var value:
     override fun key(k: String) { when (k) { "down" -> if (at == 0) at = 1; "up" -> if (at > 0) type(); "right" -> if (at == 1) at = 2; "left" -> if (at == 2) at = 1; "enter" -> if (at == 0) type() else finish(if (at == 1) value else null); "back" -> finish(null) } }
     override fun draw(g: Pen) {
         val x = 400f; var y = 110f; val sl = if (sub.isEmpty()) emptyList() else g.wrap(sub, 26f, 400, 1028f, 3); val h = 46 + 46 + 14 + sl.size * 35f + 14 + 86 + 30 + 72 + 46; g.rect(x, y, 1120f, h, 0xFF1A181C.toInt(), 8f); y += 46; g.text(title, x + 46, y + 23, 40f, C.tx, 650, 1028f); y += 60; for (s in sl) { g.text(s, x + 46, y + 17, 26f, C.mu); y += 35 }; y += 14
-        val first = fy == 0f; fx = x + 46; fy = y; if (ed == null) { g.field(value, hint, secret, fx, fy, 1028f, 86f, 34f, at == 0); g.spot(fx, fy, 1028f, 86f) { type() } }; y += 116; val w = g.btn(fx, y, ok, foc = at == 1) { finish(value) }; g.btn(fx + w + 16, y, tx("Cancel"), foc = at == 2) { finish(null) }
+        val first = fy == 0f; fx = x + 46; fy = y; if (ed == null) { g.field(value, hint, secret, fx, fy, 1028f, 86f, 34f, at == 0); g.spot(fx, fy, 1028f, 86f) { type() } } else g.field("", "", false, fx, fy, 1028f, 86f, 34f, true); y += 116; val w = g.btn(fx, y, ok, foc = at == 1) { finish(value) }; g.btn(fx + w + 16, y, tx("Cancel"), foc = at == 2) { finish(null) }
         if (first) Ui.host.later(60) { if (Modal.stack.lastOrNull() === this) { type(); Ui.host.redraw() } }
     }
 }
