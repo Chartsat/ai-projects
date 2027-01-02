@@ -22,6 +22,7 @@ for f, want in SHOTS.items():
 im = Image.open(f'{D}/16-movies.png').convert('RGB').crop((520, 120, 1900, 1040)); n = [near(im, c) for c in [(232, 163, 61), (240, 93, 94), (143, 201, 58), (98, 144, 200)]]; check('οι αφίσες φορτώθηκαν', sum(1 for x in n if x > 40) >= 3, str(n))
 im = Image.open(f'{D}/05-channels.png').convert('RGB').crop((600, 130, 780, 1040)); n = len(set(im.resize((60, 300)).getdata())); check('τα λογότυπα φορτώθηκαν', n > 60, str(n))
 for f in ['06-live', '08-hls', '18-film', '11-mpeg2']:
-    im = Image.open(f'{D}/{f}.png').convert('RGB').crop((300, 250, 1600, 650)).resize((130, 40)); n = len(set(im.getdata())); check(f'{f}: φαίνεται εικόνα βίντεο', n > 200, f'{n} χρώματα')
+    a, b = [Image.open(f'{D}/{x}.png').convert('RGB').crop((200, 180, 1720, 640)).resize((304, 92)) for x in (f, f + '-b')]; pa = list(a.getdata()); lit = sum(1 for p in pa if max(p) > 60) / len(pa); moved = sum(1 for p, q in zip(pa, b.getdata()) if max(abs(x - y) for x, y in zip(p, q)) > 24) / len(pa)
+    check(f'{f}: το βίντεο φαίνεται και κινείται ({lit:.0%} φωτεινό, {moved:.1%} άλλαξε)', lit > .05 and moved > .003)
 im = Image.open(f'{D}/18-film.png').convert('RGB'); top = im.crop((0, 0, 1920, 90)).getextrema(); check('ταινία 2.39:1 με μαύρες μπάρες πάνω και κάτω', all(hi < 12 for lo, hi in top), str(top))
 print(f'--- {bad} προβλήματα στις εικόνες'); sys.exit(1 if bad else 0)
